@@ -112,6 +112,7 @@
     <nav class="nav">
       <button class="nav-btn active" data-view="markets">PİYASALAR</button>
       <button class="nav-btn" data-view="watchlist">TAKİP LİSTESİ</button>
+      <button class="nav-btn" data-view="alerts">FİYAT ALARMLARI</button>
       <button class="nav-btn" data-view="calendar">TAKVİM &amp; SEC</button>
       <button class="nav-btn" data-view="news">HABERLER</button>
       <button class="nav-btn" data-view="reports">RAPORLAR (PDF)</button>
@@ -190,6 +191,32 @@
       <section class="panel">
         <div class="panel-head"><span>AKTİF TAKİP LİSTESİ</span><span id="wlCount" class="mono" style="color:var(--muted)">0</span></div>
         <div id="watchlistList" class="list"><div class="empty">Yükleniyor...</div></div>
+      </section>
+    </div>
+
+    <!-- VIEW: ALERTS -->
+    <div id="view-alerts" class="view-section hidden">
+      <section class="panel">
+        <div class="panel-head"><span>YENİ FİYAT ALARMI EKLE (TELEGRAM + NTFY)</span></div>
+        <div style="padding:14px" class="row">
+          <select id="alMarket">
+            <option value="BIST">BIST</option>
+            <option value="NASDAQ">NASDAQ</option>
+            <option value="CRYPTO">COIN</option>
+          </select>
+          <input id="alSymbol" class="mono" type="text" placeholder="Sembol (THYAO, NVDA, BTC...)" />
+          <select id="alDir">
+            <option value="ABOVE">ÜSTÜNE ÇIKINCA (≥)</option>
+            <option value="BELOW">ALTINA İNİNCE (≤)</option>
+          </select>
+          <input id="alPrice" class="mono" type="number" step="any" placeholder="Hedef fiyat" style="width:130px" />
+          <input id="alNote" type="text" placeholder="Not (isteğe bağlı)" />
+          <button id="alAddBtn" class="primary">ALARM EKLE</button>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span>AKTİF FİYAT ALARMLARI</span><span id="alCount" class="mono" style="color:var(--muted)">0</span></div>
+        <div id="alertsList" class="list"><div class="empty">Henüz fiyat alarmı eklenmedi.</div></div>
       </section>
     </div>
 
@@ -436,7 +463,26 @@
       document.getElementById('pdfViewerPanel').classList.remove('hidden');
     };
 
-    function loadAll() { loadMarkets(); loadWatchlist(); loadCalendar(); loadNews(); loadReports(); loadSources(); }
+    async function loadAlerts() {
+      const res = await fetch('/api/alerts');
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('alCount').textContent = `${data.items.length} ALARM`;
+      const el = document.getElementById('alertsList');
+      if (!data.items.length) { el.innerHTML = '<div class="empty">Henüz fiyat alarmı eklenmedi.</div>'; return; }
+      el.innerHTML = data.items.map(a => `<div class="list-item"><div><b class="mono">${a.symbol}</b> <span class="tag mono">${a.market}</span> <span class="mono ${a.direction === 'ABOVE' ? 'up' : 'down'}">${a.direction === 'ABOVE' ? '≥' : '≤'} ${a.target_price}</span> <span style="color:var(--muted);font-size:.82rem">${a.note || ''}</span></div><button class="danger" onclick="delAlert(${a.id})">SİL</button></div>`).join('');
+    }
+    window.delAlert = async (id) => { await fetch('/api/alerts/' + id, { method: 'DELETE' }); loadAlerts(); };
+    document.getElementById('alAddBtn').onclick = async () => {
+      const symbol = document.getElementById('alSymbol').value.trim();
+      const target_price = document.getElementById('alPrice').value;
+      if (!symbol || !target_price) return;
+      await fetch('/api/alerts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ market: document.getElementById('alMarket').value, symbol, direction: document.getElementById('alDir').value, target_price: parseFloat(target_price), note: document.getElementById('alNote').value.trim() }) });
+      document.getElementById('alSymbol').value = ''; document.getElementById('alPrice').value = ''; document.getElementById('alNote').value = '';
+      loadAlerts();
+    };
+
+    function loadAll() { loadMarkets(); loadWatchlist(); loadAlerts(); loadCalendar(); loadNews(); loadReports(); loadSources(); }
 
     document.querySelectorAll('.mtab').forEach(btn => btn.onclick = () => {
       document.querySelectorAll('.mtab').forEach(b => b.classList.remove('active-tab'));

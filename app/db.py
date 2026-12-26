@@ -320,3 +320,39 @@ class Database:
             if self.backend == "sqlite":
                 conn.commit()
             return deleted
+
+    def list_alerts(self) -> list[dict[str, Any]]:
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT id, symbol, market, target_price, direction, note, created_at FROM alerts ORDER BY id DESC")
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def add_alert(self, symbol: str, market: str, target_price: float, direction: str, note: str = "") -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        direction_clean = "ABOVE" if direction.upper() == "ABOVE" else "BELOW"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            if self.backend == "postgres":
+                cur.execute(
+                    f"INSERT INTO alerts (id, symbol, market, target_price, direction, note, created_at) VALUES ((SELECT COALESCE(MAX(id),0)+1 FROM alerts), {placeholder},{placeholder},{placeholder},{placeholder},{placeholder},{placeholder}) RETURNING id",
+                    (symbol.upper().strip(), market.upper().strip(), float(target_price), direction_clean, note.strip(), now),
+                )
+                return int(cur.fetchone()[0])
+            cur.execute(
+                f"INSERT INTO alerts (symbol, market, target_price, direction, note, created_at) VALUES ({placeholder},{placeholder},{placeholder},{placeholder},{placeholder},{placeholder})",
+                (symbol.upper().strip(), market.upper().strip(), float(target_price), direction_clean, note.strip(), now),
+            )
+            conn.commit()
+            return int(cur.lastrowid)
+
+    def remove_alert(self, alert_id: int) -> bool:
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(f"DELETE FROM alerts WHERE id = {placeholder}", (int(alert_id),))
+            deleted = cur.rowcount > 0
+            if self.backend == "sqlite":
+                conn.commit()
+            return deleted

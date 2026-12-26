@@ -12,7 +12,7 @@ from app.calendar_sync import sync_calendar_events
 from app.db import Database
 from app.markets import WATCHLIST, scan_markets
 from app.news import fetch_news_for_symbols
-from app.notifications import dispatch_high_impact_events, send_ntfy_message, send_telegram_message
+from app.notifications import dispatch_high_impact_events, evaluate_price_alerts, send_ntfy_message, send_telegram_message
 from app.sec_feed import fetch_sec_filings
 from app.watchlist import parse_tradingview_entry
 
@@ -273,6 +273,45 @@ def api_reports_file(filename: str):
     if "/" in filename or "\\" in filename or not filename.lower().endswith(".pdf"):
         return jsonify({"error": "invalid_filename"}), 400
     return send_from_directory(REPORTS_DIR, filename, mimetype="application/pdf")
+
+
+@app.get("/api/alerts")
+@_require_auth
+def api_alerts_list():
+    return jsonify({"items": db.list_alerts()})
+
+
+@app.post("/api/alerts")
+@_require_auth
+def api_alerts_add():
+    payload = request.get_json(silent=True) or {}
+    raw = str(payload.get("symbol", "")).strip()
+    market_override = str(payload.get("market", "")).strip().upper()
+    direction = str(payload.get("direction", "ABOVE")).strip().upper()
+    note = str(payload.get("note", "")).strip()
+    try:
+        target_price = float(payload.get("target_price"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_target_price"}), 400
+    parsed = parse_tradingview_entry(raw)
+    if not parsed or target_price <= 0:
+        return jsonify({"error": "invalid_alert"}), 400
+    market, symbol = parsed
+    if market_override in {"BIST", "NASDAQ", "CRYPTO"}:
+        market = market_override
+        if market == "BIST" and not symbol.endswith(".IS"):
+            symbol = f"{symbol}.IS"
+        if market == "CRYPTO" and not symbol.endswith("-USD"):
+            symbol = f"{symbol}-USD"
+    aid = db.add_alert(symbol, market, target_price, direction, note)
+    return jsonify({"status": "ok", "id": aid, "symbol": symbol, "target_price": target_price})
+
+
+@app.delete("/api/alerts/<int:alert_id>")
+@_require_auth
+def api_alerts_delete(alert_id: int):
+    deleted = db.remove_alert(alert_id)
+    return jsonify({"status": "ok", "deleted": deleted})
 
 
 if __name__ == "__main__":

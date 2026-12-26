@@ -37,7 +37,7 @@ jobs:
           from app.calendar_sync import sync_calendar_events
           from app.news import fetch_news_for_symbols
           from app.sec_feed import fetch_sec_filings
-          from app.notifications import dispatch_high_impact_events
+          from app.notifications import dispatch_high_impact_events, evaluate_price_alerts
 
           db = Database()
           db.seed_watchlist_if_empty(WATCHLIST)
@@ -47,6 +47,7 @@ jobs:
               grouped.setdefault(r['market'], []).append((r['symbol'], r['name']))
           rows = scan_markets(custom_watchlist=grouped)
           saved = db.upsert_snapshots(rows)
+          alert_res = evaluate_price_alerts(rows, db)
           evs = sync_calendar_events()
           nasdaq = [s for s, _ in grouped.get('NASDAQ', [])]
           sec_evs, sec_st = fetch_sec_filings(nasdaq)
@@ -56,5 +57,5 @@ jobs:
           news_items, cb = fetch_news_for_symbols(syms)
           news_saved = db.upsert_news(news_items)
           notif = dispatch_high_impact_events(evs, db)
-          print(f'backend={db.backend} watchlist={len(wl_rows)} scanned={saved} events={ev_saved} sec={sec_st} news={news_saved} cb={cb} notif={notif}')
+          print(f'backend={db.backend} watchlist={len(wl_rows)} scanned={saved} alerts={alert_res} events={ev_saved} sec={sec_st} news={news_saved} cb={cb} notif={notif}')
           "

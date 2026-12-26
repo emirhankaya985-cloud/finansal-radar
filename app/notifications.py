@@ -58,3 +58,30 @@ def dispatch_high_impact_events(events: list[dict[str, Any]], db: Any) -> dict[s
         if tg_ok or ntfy_ok:
             db.mark_notification_sent(notif_id)
     return {"telegram_sent": sent_tg, "ntfy_sent": sent_ntfy}
+
+
+def evaluate_price_alerts(snapshots: list[dict[str, Any]], db: Any) -> dict[str, int]:
+    """Check user price alerts against latest snapshots and send idempotent Telegram+ntfy alerts."""
+    price_map = {str(s["symbol"]).upper(): float(s["price"]) for s in snapshots}
+    triggered = 0
+    for al in db.list_alerts():
+        sym = str(al["symbol"]).upper()
+        if sym not in price_map:
+            continue
+        price = price_map[sym]
+        target = float(al["target_price"])
+        direction = str(al["direction"]).upper()
+        hit = (direction == "ABOVE" and price >= target) or (direction == "BELOW" and price <= target)
+        if not hit:
+            continue
+        notif_id = f"alert:{al['id']}"
+        if db.has_notification(notif_id):
+            continue
+        arrow = "USTUNE CIKTI" if direction == "ABOVE" else "ALTINA INDI"
+        msg = f"[Finansal Radar FIYAT ALARMI]\n{sym} ({al['market']}): {price}\nHedef ({target}) {arrow}\n{al.get('note') or ''}".strip()
+        tg_ok, _ = send_telegram_message(msg)
+        ntfy_ok, _ = send_ntfy_message(f"Fiyat Alarmi: {sym}", msg)
+        if tg_ok or ntfy_ok:
+            db.mark_notification_sent(notif_id)
+            triggered += 1
+    return {"alerts_triggered": triggered}
