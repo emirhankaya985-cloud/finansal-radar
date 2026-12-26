@@ -10,6 +10,8 @@ from flask import Flask, jsonify, request, send_from_directory
 from app.calendar_sync import sync_calendar_events
 from app.db import Database
 from app.markets import WATCHLIST, scan_markets
+from app.news import fetch_news_for_symbols
+from app.sec_feed import fetch_sec_filings
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
@@ -75,12 +77,21 @@ def api_calendar():
     return jsonify({"count": len(events), "events": events})
 
 
+@app.get("/api/news")
+def api_news():
+    items = db.list_news(limit=30)
+    return jsonify({"count": len(items), "items": items})
+
+
 @app.post("/api/calendar/sync")
 @_require_api_token
 def api_calendar_sync():
     synced = sync_calendar_events()
+    nasdaq_syms = [s for s, _ in WATCHLIST.get("NASDAQ", [])]
+    sec_events, sec_status = fetch_sec_filings(nasdaq_syms)
+    synced.extend(sec_events)
     saved = db.upsert_calendar_events(synced)
-    return jsonify({"status": "ok", "synced": saved})
+    return jsonify({"status": "ok", "synced": saved, "sec_status": sec_status})
 
 
 if __name__ == "__main__":

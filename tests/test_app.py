@@ -6,6 +6,8 @@ from pathlib import Path
 from app.calendar_sync import load_custom_events, parse_ics_events
 from app.db import Database
 from app.markets import WATCHLIST, compute_rsi, score_asset
+from app.news import parse_google_news_rss
+from app.sec_feed import fetch_sec_filings
 from app.watchlist import load_tradingview_watchlist, parse_tradingview_entry
 
 
@@ -95,6 +97,21 @@ class FinansalRadarTests(unittest.TestCase):
                 os.environ.pop("RADAR_API_TOKEN", None)
             else:
                 os.environ["RADAR_API_TOKEN"] = prev
+
+    def test_google_news_rss_parser_and_sec_guard(self):
+        rss = "<rss><channel><item><title>NVDA Bilanco</title><link>https://example.com/1</link><pubDate>Sat, 26 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>"
+        items = parse_google_news_rss(rss, symbol="NVDA", limit=3)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["symbol"], "NVDA")
+
+        prev = os.environ.pop("SEC_USER_AGENT", None)
+        try:
+            events, status = fetch_sec_filings(["NVDA"])
+            self.assertEqual(events, [])
+            self.assertEqual(status, "skipped_no_sec_user_agent")
+        finally:
+            if prev is not None:
+                os.environ["SEC_USER_AGENT"] = prev
 
 
 if __name__ == "__main__":

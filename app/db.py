@@ -66,6 +66,16 @@ class Database:
                 created_at TEXT NOT NULL
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS news_items (
+                news_id TEXT PRIMARY KEY,
+                symbol TEXT NOT NULL,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                published_at TEXT NOT NULL,
+                source TEXT NOT NULL
+            )
+            """,
         ]
         with closing(self._connect()) as conn:
             cur = conn.cursor()
@@ -157,6 +167,36 @@ class Database:
             cur = conn.cursor()
             cur.execute(
                 f"SELECT event_id, title, event_date, category, impact, source FROM calendar_events ORDER BY event_date ASC LIMIT {placeholder}",
+                (limit,),
+            )
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def upsert_news(self, items: list[dict[str, Any]]) -> int:
+        if not items:
+            return 0
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        sql = f"""
+            INSERT INTO news_items (news_id, symbol, title, url, published_at, source)
+            VALUES ({",".join([placeholder]*6)})
+            ON CONFLICT(news_id) DO UPDATE SET
+                title=excluded.title,
+                published_at=excluded.published_at
+        """
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            for n in items:
+                cur.execute(sql, (n["news_id"], n["symbol"], n["title"], n["url"], n["published_at"], n["source"]))
+            if self.backend == "sqlite":
+                conn.commit()
+        return len(items)
+
+    def list_news(self, limit: int = 30) -> list[dict[str, Any]]:
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT news_id, symbol, title, url, published_at, source FROM news_items ORDER BY published_at DESC LIMIT {placeholder}",
                 (limit,),
             )
             cols = [d[0] for d in cur.description]
