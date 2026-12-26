@@ -18,6 +18,7 @@ from app.watchlist import parse_tradingview_entry
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
+REPORTS_DIR = BASE_DIR / "data" / "reports"
 SESSION_COOKIE = "fr_session"
 
 app = Flask(__name__, static_folder=str(PUBLIC_DIR))
@@ -249,6 +250,29 @@ def api_notify_test():
     tg_ok, tg_msg = send_telegram_message("Finansal Radar: Telegram bildirim testi basarili.")
     ntfy_ok, ntfy_msg = send_ntfy_message("Finansal Radar Test", "ntfy bildirim testi basarili.")
     return jsonify({"telegram": {"ok": tg_ok, "status": tg_msg}, "ntfy": {"ok": ntfy_ok, "status": ntfy_msg}})
+
+
+@app.get("/api/reports")
+@_require_auth
+def api_reports_list():
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    items = []
+    for p in sorted(REPORTS_DIR.glob("*.pdf")):
+        items.append({
+            "filename": p.name,
+            "title": p.stem.replace("-", " ").title(),
+            "size_kb": round(p.stat().st_size / 1024, 1),
+            "url": f"/api/reports/{p.name}",
+        })
+    return jsonify({"count": len(items), "items": items})
+
+
+@app.get("/api/reports/<path:filename>")
+@_require_auth
+def api_reports_file(filename: str):
+    if "/" in filename or "\\" in filename or not filename.lower().endswith(".pdf"):
+        return jsonify({"error": "invalid_filename"}), 400
+    return send_from_directory(REPORTS_DIR, filename, mimetype="application/pdf")
 
 
 if __name__ == "__main__":

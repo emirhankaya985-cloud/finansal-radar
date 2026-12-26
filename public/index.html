@@ -114,6 +114,7 @@
       <button class="nav-btn" data-view="watchlist">TAKİP LİSTESİ</button>
       <button class="nav-btn" data-view="calendar">TAKVİM &amp; SEC</button>
       <button class="nav-btn" data-view="news">HABERLER</button>
+      <button class="nav-btn" data-view="reports">RAPORLAR (PDF)</button>
       <button class="nav-btn" data-view="sources">KAYNAKLAR &amp; BİLDİRİM</button>
     </nav>
 
@@ -185,6 +186,18 @@
       <section class="panel">
         <div class="panel-head"><span>ŞİRKET &amp; PİYASA HABERLERİ (GOOGLE NEWS RSS)</span></div>
         <div id="newsList" class="list"><div class="empty">Yükleniyor...</div></div>
+      </section>
+    </div>
+
+    <!-- VIEW: REPORTS (PDF) -->
+    <div id="view-reports" class="view-section hidden">
+      <section class="panel">
+        <div class="panel-head"><span>ARAŞTIRMA &amp; PİYASA RAPORLARI (PDF)</span><span id="repCount" class="mono" style="color:var(--muted)">0</span></div>
+        <div id="reportsList" class="list"><div class="empty">Yükleniyor...</div></div>
+      </section>
+      <section id="pdfViewerPanel" class="panel hidden">
+        <div class="panel-head"><span id="pdfViewerTitle">PDF ÖNİZLEME</span><button onclick="document.getElementById('pdfViewerPanel').classList.add('hidden')">KAPAT</button></div>
+        <iframe id="pdfFrame" style="width:100%;height:720px;border:none;background:#fff"></iframe>
       </section>
     </div>
 
@@ -354,7 +367,22 @@
       el.innerHTML = data.events.map(e => `<div class="list-item"><div><div class="meta mono">${e.event_date} · ${e.category} · ${e.impact}</div><div>${e.title}</div></div></div>`).join('');
     }
 
-    function loadAll() { loadMarkets(); loadWatchlist(); loadCalendar(); loadNews(); loadSources(); }
+    async function loadReports() {
+      const res = await fetch('/api/reports');
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('repCount').textContent = `${data.count} PDF`;
+      const el = document.getElementById('reportsList');
+      if (!data.items.length) { el.innerHTML = '<div class="empty">Henüz PDF raporu yok.</div>'; return; }
+      el.innerHTML = data.items.map(r => `<div class="list-item"><div><b class="mono">${r.title}</b><div class="meta mono">${r.filename} · ${r.size_kb} KB</div></div><div class="row"><button class="primary" onclick="openPdf('${r.url}','${r.title}')">ÖNİZLE</button><a href="${r.url}" target="_blank" rel="noopener"><button>YENİ SEKME</button></a></div></div>`).join('');
+    }
+    window.openPdf = (url, title) => {
+      document.getElementById('pdfViewerTitle').textContent = title;
+      document.getElementById('pdfFrame').src = url;
+      document.getElementById('pdfViewerPanel').classList.remove('hidden');
+    };
+
+    function loadAll() { loadMarkets(); loadWatchlist(); loadCalendar(); loadNews(); loadReports(); loadSources(); }
 
     document.querySelectorAll('.mtab').forEach(btn => btn.onclick = () => {
       document.querySelectorAll('.mtab').forEach(b => b.classList.remove('active-tab'));
