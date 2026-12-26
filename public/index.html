@@ -135,7 +135,8 @@
           <button class="mtab" data-market="NASDAQ">NASDAQ</button>
           <button class="mtab" data-market="CRYPTO">COIN</button>
           <button class="mtab" data-market="COMMODITY">EMTİA</button>
-          <input id="searchInput" class="mono" type="text" placeholder="Sembol / isim ara..." />
+          <input id="searchInput" class="mono" type="text" placeholder="Sembol ara / yaz (BE, PLTR, FROTO...)" />
+          <button id="quickScanBtn" title="Yazılan sembolü anında 45 indikatörle tara ve ekle">ANLIK TARA</button>
           <select id="signalFilter" class="mono">
             <option value="">TÜM SİNYALLER</option>
             <option value="GÜÇLÜ AL">GÜÇLÜ AL</option>
@@ -552,6 +553,15 @@
       loadMarkets();
     });
     document.getElementById('searchInput').oninput = renderMarkets;
+    document.getElementById('quickScanBtn').onclick = async () => {
+      const sym = document.getElementById('searchInput').value.trim();
+      if (!sym) return;
+      const btn = document.getElementById('quickScanBtn'); btn.disabled = true; btn.textContent = '...';
+      const res = await fetch('/api/scan-one', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ symbol: sym, market: currentMarket }) });
+      btn.disabled = false; btn.textContent = 'ANLIK TARA';
+      if (res.ok) { await loadMarkets(); await loadWatchlist(); showIndicators((await res.json()).item.symbol); }
+      else { alert('Sembol bulunamadı. BIST için BIST:THYAO, ABD için BE veya NVDA, Coin için BTC-USD yazın.'); }
+    };
     document.getElementById('signalFilter').onchange = renderMarkets;
     document.getElementById('minScoreFilter').onchange = renderMarkets;
     document.querySelectorAll('th.sortable').forEach(th => th.onclick = () => {

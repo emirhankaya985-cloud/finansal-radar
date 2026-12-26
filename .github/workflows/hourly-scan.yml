@@ -50,6 +50,7 @@ jobs:
           for sym, mkt, name in [
               ('SNDK', 'NASDAQ', 'SanDisk'),
               ('RKLB', 'NASDAQ', 'Rocket Lab'),
+              ('BE', 'NASDAQ', 'Bloom Energy'),
               ('GC=F', 'COMMODITY', 'Ons Altin (Gold)'),
               ('SI=F', 'COMMODITY', 'Ons Gumus (Silver)'),
               ('HG=F', 'COMMODITY', 'Bakir (Copper)'),

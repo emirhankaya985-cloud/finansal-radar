@@ -30,6 +30,7 @@ WATCHLIST: dict[str, list[tuple[str, str]]] = {
         ("QQQ", "Invesco QQQ ETF"),
         ("SNDK", "SanDisk"),
         ("RKLB", "Rocket Lab"),
+        ("BE", "Bloom Energy"),
     ],
     "CRYPTO": [
         ("BTC-USD", "Bitcoin"),

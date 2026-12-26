@@ -153,6 +153,31 @@ def api_scan():
     return jsonify({"status": "ok", "scanned": saved, "news_saved": news_saved, "circuit_breaker": cb, "db_backend": db.backend})
 
 
+@app.post("/api/scan-one")
+@_require_auth
+def api_scan_one():
+    payload = request.get_json(silent=True) or {}
+    raw = str(payload.get("symbol", "")).strip()
+    name = str(payload.get("name", "")).strip()
+    market_override = str(payload.get("market", "")).strip().upper()
+    parsed = parse_tradingview_entry(raw)
+    if not parsed:
+        return jsonify({"error": "invalid_symbol"}), 400
+    market, symbol = parsed
+    if market_override in {"BIST", "NASDAQ", "CRYPTO", "COMMODITY"}:
+        market = market_override
+        if market == "BIST" and not symbol.endswith(".IS"):
+            symbol = f"{symbol}.IS"
+        if market == "CRYPTO" and not symbol.endswith("-USD"):
+            symbol = f"{symbol}-USD"
+    rows = scan_markets(custom_watchlist={market: [(symbol, name or symbol)]})
+    if not rows:
+        return jsonify({"error": "symbol_not_found_on_yahoo", "symbol": symbol}), 404
+    db.add_watchlist_item(symbol, market, name or symbol)
+    db.upsert_snapshots(rows)
+    return jsonify({"status": "ok", "item": rows[0]})
+
+
 @app.get("/api/watchlist")
 @_require_auth
 def api_watchlist_list():
