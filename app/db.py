@@ -104,6 +104,16 @@ class Database:
             cur = conn.cursor()
             for stmt in stmts:
                 cur.execute(stmt)
+            # Safe additive migrations for 45-indicator matrix columns
+            for col_def in ("pos_count INTEGER DEFAULT 0", "indicators_json TEXT DEFAULT ''"):
+                col_name = col_def.split()[0]
+                if self.backend == "postgres":
+                    cur.execute(f"ALTER TABLE market_snapshots ADD COLUMN IF NOT EXISTS {col_def}")
+                else:
+                    cur.execute("PRAGMA table_info(market_snapshots)")
+                    existing = {row[1] for row in cur.fetchall()}
+                    if col_name not in existing:
+                        cur.execute(f"ALTER TABLE market_snapshots ADD COLUMN {col_def}")
             if self.backend == "sqlite":
                 conn.commit()
 
@@ -113,8 +123,8 @@ class Database:
         now = datetime.now(timezone.utc).isoformat()
         placeholder = "%s" if self.backend == "postgres" else "?"
         sql = f"""
-            INSERT INTO market_snapshots (symbol, market, name, price, change_pct, rsi14, trend, score, updated_at)
-            VALUES ({",".join([placeholder]*9)})
+            INSERT INTO market_snapshots (symbol, market, name, price, change_pct, rsi14, trend, score, pos_count, indicators_json, updated_at)
+            VALUES ({",".join([placeholder]*11)})
             ON CONFLICT(symbol) DO UPDATE SET
                 market=excluded.market,
                 name=excluded.name,
@@ -123,6 +133,8 @@ class Database:
                 rsi14=excluded.rsi14,
                 trend=excluded.trend,
                 score=excluded.score,
+                pos_count=excluded.pos_count,
+                indicators_json=excluded.indicators_json,
                 updated_at=excluded.updated_at
         """
         with closing(self._connect()) as conn:
@@ -139,6 +151,8 @@ class Database:
                         r.get("rsi14"),
                         r["trend"],
                         int(r["score"]),
+                        int(r.get("pos_count") or 0),
+                        str(r.get("indicators_json") or ""),
                         r.get("updated_at") or now,
                     ),
                 )
@@ -152,12 +166,12 @@ class Database:
             cur = conn.cursor()
             if market and market.upper() in {"BIST", "NASDAQ", "CRYPTO"}:
                 cur.execute(
-                    f"SELECT symbol, market, name, price, change_pct, rsi14, trend, score, updated_at FROM market_snapshots WHERE market = {placeholder} ORDER BY score DESC, symbol ASC",
+                    f"SELECT symbol, market, name, price, change_pct, rsi14, trend, score, pos_count, indicators_json, updated_at FROM market_snapshots WHERE market = {placeholder} ORDER BY score DESC, symbol ASC",
                     (market.upper(),),
                 )
             else:
                 cur.execute(
-                    "SELECT symbol, market, name, price, change_pct, rsi14, trend, score, updated_at FROM market_snapshots ORDER BY score DESC, symbol ASC"
+                    "SELECT symbol, market, name, price, change_pct, rsi14, trend, score, pos_count, indicators_json, updated_at FROM market_snapshots ORDER BY score DESC, symbol ASC"
                 )
             cols = [d[0] for d in cur.description]
             return [dict(zip(cols, row)) for row in cur.fetchall()]

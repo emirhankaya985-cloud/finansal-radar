@@ -91,7 +91,9 @@ def score_asset(closes: list[float]) -> tuple[float, float, float | None, str, i
 
 
 def scan_markets(markets: list[str] | None = None, custom_watchlist: dict[str, list[tuple[str, str]]] | None = None) -> list[dict[str, Any]]:
+    import json
     import yfinance as yf
+    from app.indicators import evaluate_45_indicators
 
     source_wl = custom_watchlist if custom_watchlist is not None else WATCHLIST
     selected = [m.upper() for m in (markets or list(source_wl.keys())) if m.upper() in source_wl]
@@ -101,23 +103,30 @@ def scan_markets(markets: list[str] | None = None, custom_watchlist: dict[str, l
     for market in selected:
         for symbol, name in source_wl[market]:
             try:
-                hist = yf.Ticker(symbol).history(period="3mo", interval="1d")
+                hist = yf.Ticker(symbol).history(period="1y", interval="1d")
                 if hist is None or hist.empty or "Close" not in hist:
                     continue
-                closes = [float(x) for x in hist["Close"].dropna().tolist()]
-                if not closes:
+                hist = hist.dropna(subset=["Close"])
+                if len(hist) < 2:
                     continue
-                price, change_pct, rsi, trend, score = score_asset(closes)
+                closes = [float(x) for x in hist["Close"].tolist()]
+                opens = [float(x) for x in hist["Open"].tolist()] if "Open" in hist else closes
+                highs = [float(x) for x in hist["High"].tolist()] if "High" in hist else closes
+                lows = [float(x) for x in hist["Low"].tolist()] if "Low" in hist else closes
+                volumes = [float(x) for x in hist["Volume"].tolist()] if "Volume" in hist else [0.0] * len(closes)
+                ev = evaluate_45_indicators(opens, highs, lows, closes, volumes)
                 results.append(
                     {
                         "symbol": symbol,
                         "market": market,
                         "name": name,
-                        "price": price,
-                        "change_pct": change_pct,
-                        "rsi14": rsi,
-                        "trend": trend,
-                        "score": score,
+                        "price": ev["price"],
+                        "change_pct": ev["change_pct"],
+                        "rsi14": ev["rsi14"],
+                        "trend": ev["trend"],
+                        "score": ev["score"],
+                        "pos_count": ev["pos_count"],
+                        "indicators_json": json.dumps(ev["matrix"], ensure_ascii=False),
                         "updated_at": now,
                     }
                 )

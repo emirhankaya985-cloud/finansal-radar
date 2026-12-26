@@ -6,6 +6,7 @@ from pathlib import Path
 from app.calendar_sync import load_custom_events, parse_ics_events
 from app.db import Database
 from app.economic import parse_ff_calendar
+from app.indicators import evaluate_45_indicators
 from app.markets import WATCHLIST, compute_rsi, score_asset
 from app.news import parse_google_news_rss
 from app.ntfy import send_high_impact_alerts
@@ -195,6 +196,18 @@ class FinansalRadarTests(unittest.TestCase):
         )
         self.assertEqual(rep["summary"]["total"], 1)
         self.assertEqual(rep["top_picks"][0]["signal"], "GÜÇLÜ AL")
+
+    def test_45_indicator_engine(self):
+        closes = [100.0 + i * 0.6 for i in range(220)]
+        opens = [c - 0.3 for c in closes]
+        highs = [c + 1.0 for c in closes]
+        lows = [c - 1.0 for c in closes]
+        vols = [100000.0 + i * 500 for i in range(220)]
+        res = evaluate_45_indicators(opens, highs, lows, closes, vols)
+        self.assertEqual(res["total_indicators"], 45)
+        self.assertEqual(len(res["matrix"]), 45)
+        self.assertGreaterEqual(res["score"], 75)
+        self.assertGreaterEqual(res["pos_count"], 34)
 
 
 if __name__ == "__main__":

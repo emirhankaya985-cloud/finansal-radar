@@ -164,12 +164,17 @@
                 <th class="num sortable" data-sort="rsi14" style="cursor:pointer">RSI(14) ⇅</th>
                 <th class="sortable" data-sort="trend" style="cursor:pointer">TREND ⇅</th>
                 <th class="sortable" data-sort="signal" style="cursor:pointer">SİNYAL ⇅</th>
+                <th class="num sortable" data-sort="pos_count" style="cursor:pointer">45 İND. ⇅</th>
                 <th class="num sortable" data-sort="score" style="cursor:pointer">SKOR ⇅</th>
               </tr>
             </thead>
-            <tbody id="marketBody"><tr><td colspan="8" class="empty">Yükleniyor...</td></tr></tbody>
+            <tbody id="marketBody"><tr><td colspan="9" class="empty">Yükleniyor...</td></tr></tbody>
           </table>
         </div>
+      </section>
+      <section id="indDetailPanel" class="panel hidden">
+        <div class="panel-head"><span id="indDetailTitle">45 İNDİKATÖR MATRİSİ</span><button onclick="document.getElementById('indDetailPanel').classList.add('hidden')">KAPAT</button></div>
+        <div id="indDetailBody" style="padding:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px"></div>
       </section>
     </div>
 
@@ -383,14 +388,29 @@
       });
 
       const body = document.getElementById('marketBody');
-      if (!rows.length) { body.innerHTML = '<tr><td colspan="8" class="empty">Filtreye uyan kayıt yok.</td></tr>'; return; }
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="9" class="empty">Filtreye uyan kayıt yok.</td></tr>'; return; }
       body.innerHTML = rows.map(r => {
         const cls = r.change_pct >= 0 ? 'up' : 'down';
         const tcls = r.trend === 'BULLISH' ? 'up' : (r.trend === 'BEARISH' ? 'down' : 'flat');
         const scls = r.signal.includes('AL') ? 'up' : (r.signal === 'SAT' ? 'down' : 'flat');
-        return `<tr><td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td><span class="tag mono">${r.market}</span></td><td class="num mono">${r.price}</td><td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td><td class="num mono">${r.rsi14 ?? '—'}</td><td class="mono ${tcls}">${r.trend}</td><td><span class="tag mono ${scls}">${r.signal}</span></td><td class="num mono"><b>${r.score}</b></td></tr>`;
+        const posBadge = r.pos_count ? `${r.pos_count}/45` : '—';
+        return `<tr style="cursor:pointer" onclick="showIndicators('${r.symbol}')" title="45 İndikatör Matrisini Gör"><td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td><span class="tag mono">${r.market}</span></td><td class="num mono">${r.price}</td><td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td><td class="num mono">${r.rsi14 ?? '—'}</td><td class="mono ${tcls}">${r.trend}</td><td><span class="tag mono ${scls}">${r.signal}</span></td><td class="num mono">${posBadge}</td><td class="num mono"><b>${r.score}</b></td></tr>`;
       }).join('');
     }
+    window.showIndicators = (sym) => {
+      const item = allItems.find(x => x.symbol === sym);
+      if (!item || !item.indicators_json) return;
+      let mat = [];
+      try { mat = JSON.parse(item.indicators_json); } catch { return; }
+      document.getElementById('indDetailTitle').textContent = `${item.symbol} — 45 İNDİKATÖR MATRİSİ (${item.pos_count}/45 POZİTİF · SKOR: ${item.score}/100)`;
+      const cats = [['MA', '15 HAREKETLİ ORTALAMA'], ['OSC', '15 OSİLATÖR & İVME'], ['VOL', '15 VOLATİLİTE & HACİM']];
+      document.getElementById('indDetailBody').innerHTML = cats.map(([code, label]) => {
+        const list = mat.filter(m => m.category === code).map(m => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:.78rem"><span class="mono">${m.name}</span><span class="mono ${m.bullish ? 'up' : 'down'}">${m.bullish ? '● POZ' : '● NEG'} (${m.detail})</span></div>`).join('');
+        return `<div style="border:1px solid var(--border);padding:10px;background:var(--bg)"><div class="kpi-label" style="margin-bottom:8px">${label}</div>${list}</div>`;
+      }).join('');
+      document.getElementById('indDetailPanel').classList.remove('hidden');
+      document.getElementById('indDetailPanel').scrollIntoView({ behavior: 'smooth' });
+    };
 
     async function loadMarkets() {
       const res = await fetch('/api/markets' + (currentMarket ? `?market=${currentMarket}` : ''));
