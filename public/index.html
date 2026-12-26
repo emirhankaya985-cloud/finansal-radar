@@ -133,16 +133,40 @@
           <button class="mtab" data-market="BIST">BIST</button>
           <button class="mtab" data-market="NASDAQ">NASDAQ</button>
           <button class="mtab" data-market="CRYPTO">COIN</button>
-          <input id="searchInput" class="mono" type="text" placeholder="Sembol ara..." />
+          <input id="searchInput" class="mono" type="text" placeholder="Sembol / isim ara..." />
+          <select id="signalFilter" class="mono">
+            <option value="">TÜM SİNYALLER</option>
+            <option value="GÜÇLÜ AL">GÜÇLÜ AL</option>
+            <option value="AL">AL</option>
+            <option value="NÖTR">NÖTR</option>
+            <option value="SAT">SAT</option>
+          </select>
+          <select id="minScoreFilter" class="mono">
+            <option value="0">SKOR: TÜMÜ</option>
+            <option value="50">SKOR ≥ 50</option>
+            <option value="65">SKOR ≥ 65</option>
+            <option value="75">SKOR ≥ 75</option>
+          </select>
         </div>
         <button id="scanBtn" class="primary">CANLI TARA (TAKİP LİSTESİ)</button>
       </div>
       <section class="panel">
-        <div class="panel-head"><span>PİYASA TERMİNALİ</span><span id="lastUpdate" class="mono" style="color:var(--muted)">—</span></div>
+        <div class="panel-head"><span>PİYASA TERMİNALİ (BAŞLIKLARA TIKLAYARAK SIRALA)</span><span id="lastUpdate" class="mono" style="color:var(--muted)">—</span></div>
         <div class="panel-body">
           <table>
-            <thead><tr><th>SEMBOL</th><th>PİYASA</th><th class="num">FİYAT</th><th class="num">DEĞİŞİM</th><th class="num">RSI(14)</th><th>TREND</th><th class="num">SKOR</th></tr></thead>
-            <tbody id="marketBody"><tr><td colspan="7" class="empty">Yükleniyor...</td></tr></tbody>
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="symbol" style="cursor:pointer">SEMBOL ⇅</th>
+                <th class="sortable" data-sort="market" style="cursor:pointer">PİYASA ⇅</th>
+                <th class="num sortable" data-sort="price" style="cursor:pointer">FİYAT ⇅</th>
+                <th class="num sortable" data-sort="change_pct" style="cursor:pointer">DEĞİŞİM ⇅</th>
+                <th class="num sortable" data-sort="rsi14" style="cursor:pointer">RSI(14) ⇅</th>
+                <th class="sortable" data-sort="trend" style="cursor:pointer">TREND ⇅</th>
+                <th class="sortable" data-sort="signal" style="cursor:pointer">SİNYAL ⇅</th>
+                <th class="num sortable" data-sort="score" style="cursor:pointer">SKOR ⇅</th>
+              </tr>
+            </thead>
+            <tbody id="marketBody"><tr><td colspan="8" class="empty">Yükleniyor...</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -224,6 +248,15 @@
   <script>
     let currentMarket = '';
     let allItems = [];
+    let sortKey = 'score';
+    let sortDir = 'desc';
+
+    function computeSignal(r) {
+      if (r.score >= 75 && (r.rsi14 === null || r.rsi14 < 72)) return 'GÜÇLÜ AL';
+      if (r.score >= 60) return 'AL';
+      if (r.score >= 45) return 'NÖTR';
+      return 'SAT';
+    }
 
     // Theme: Dark default
     function applyTheme(theme) {
@@ -290,13 +323,34 @@
 
     function renderMarkets() {
       const q = document.getElementById('searchInput').value.trim().toUpperCase();
-      const filtered = allItems.filter(r => !q || r.symbol.toUpperCase().includes(q) || r.name.toUpperCase().includes(q));
+      const sigFilter = document.getElementById('signalFilter').value;
+      const minScore = parseInt(document.getElementById('minScoreFilter').value || '0', 10);
+
+      let rows = allItems.map(r => ({ ...r, signal: computeSignal(r) })).filter(r => {
+        if (q && !r.symbol.toUpperCase().includes(q) && !r.name.toUpperCase().includes(q)) return false;
+        if (sigFilter && r.signal !== sigFilter) return false;
+        if (r.score < minScore) return false;
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        let va = a[sortKey], vb = b[sortKey];
+        if (va == null) va = -999999;
+        if (vb == null) vb = -999999;
+        if (typeof va === 'string') {
+          const cmp = va.localeCompare(vb, 'tr');
+          return sortDir === 'asc' ? cmp : -cmp;
+        }
+        return sortDir === 'asc' ? (va - vb) : (vb - va);
+      });
+
       const body = document.getElementById('marketBody');
-      if (!filtered.length) { body.innerHTML = '<tr><td colspan="7" class="empty">Kayıt yok. "CANLI TARA" butonuna basın.</td></tr>'; return; }
-      body.innerHTML = filtered.map(r => {
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="8" class="empty">Filtreye uyan kayıt yok.</td></tr>'; return; }
+      body.innerHTML = rows.map(r => {
         const cls = r.change_pct >= 0 ? 'up' : 'down';
         const tcls = r.trend === 'BULLISH' ? 'up' : (r.trend === 'BEARISH' ? 'down' : 'flat');
-        return `<tr><td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td><span class="tag mono">${r.market}</span></td><td class="num mono">${r.price}</td><td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td><td class="num mono">${r.rsi14 ?? '—'}</td><td class="mono ${tcls}">${r.trend}</td><td class="num mono"><b>${r.score}</b></td></tr>`;
+        const scls = r.signal.includes('AL') ? 'up' : (r.signal === 'SAT' ? 'down' : 'flat');
+        return `<tr><td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td><span class="tag mono">${r.market}</span></td><td class="num mono">${r.price}</td><td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td><td class="num mono">${r.rsi14 ?? '—'}</td><td class="mono ${tcls}">${r.trend}</td><td><span class="tag mono ${scls}">${r.signal}</span></td><td class="num mono"><b>${r.score}</b></td></tr>`;
       }).join('');
     }
 
@@ -391,6 +445,14 @@
       loadMarkets();
     });
     document.getElementById('searchInput').oninput = renderMarkets;
+    document.getElementById('signalFilter').onchange = renderMarkets;
+    document.getElementById('minScoreFilter').onchange = renderMarkets;
+    document.querySelectorAll('th.sortable').forEach(th => th.onclick = () => {
+      const k = th.dataset.sort;
+      if (sortKey === k) { sortDir = sortDir === 'asc' ? 'desc' : 'asc'; }
+      else { sortKey = k; sortDir = (k === 'symbol' || k === 'market' || k === 'trend' || k === 'signal') ? 'asc' : 'desc'; }
+      renderMarkets();
+    });
     document.getElementById('scanBtn').onclick = async () => {
       const btn = document.getElementById('scanBtn'); btn.disabled = true; btn.textContent = 'TARANIYOR...';
       await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
