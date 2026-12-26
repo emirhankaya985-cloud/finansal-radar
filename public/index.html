@@ -175,7 +175,8 @@
         </div>
       </section>
       <section id="indDetailPanel" class="panel hidden">
-        <div class="panel-head"><span id="indDetailTitle">45 İNDİKATÖR MATRİSİ</span><button onclick="document.getElementById('indDetailPanel').classList.add('hidden')">KAPAT</button></div>
+        <div class="panel-head"><span id="indDetailTitle">45 İNDİKATÖR MATRİSİ &amp; CANLI GRAFİK</span><button onclick="document.getElementById('indDetailPanel').classList.add('hidden')">KAPAT</button></div>
+        <div id="tvChartBox" style="width:100%;height:460px;border-bottom:1px solid var(--border);background:var(--bg)"></div>
         <div id="indDetailBody" style="padding:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px"></div>
       </section>
     </div>
@@ -315,6 +316,9 @@
     applyTheme(localStorage.getItem('fr_theme') || 'dark');
     document.getElementById('themeToggle').onclick = () => {
       applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      if (activeDetailSym && !document.getElementById('indDetailPanel').classList.contains('hidden')) {
+        renderTvChart(activeDetailSym.symbol, activeDetailSym.market);
+      }
     };
 
     // Navigation
@@ -401,9 +405,28 @@
         return `<tr style="cursor:pointer" onclick="showIndicators('${r.symbol}')" title="45 İndikatör Matrisini Gör"><td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td><span class="tag mono">${r.market}</span></td><td class="num mono">${r.price}</td><td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td><td class="num mono">${r.rsi14 ?? '—'}</td><td class="mono ${tcls}">${r.trend}</td><td><span class="tag mono ${scls}">${r.signal}</span></td><td class="num mono">${posBadge}</td><td class="num mono"><b>${r.score}</b></td></tr>`;
       }).join('');
     }
+    function toTvSymbol(sym, market) {
+      const m = (market || '').toUpperCase();
+      if (m === 'BIST' || sym.endsWith('.IS')) return 'BIST:' + sym.replace('.IS', '');
+      if (m === 'CRYPTO' || sym.endsWith('-USD')) return 'BINANCE:' + sym.replace('-USD', '') + 'USDT';
+      const commMap = { 'GC=F': 'TVC:GOLD', 'SI=F': 'TVC:SILVER', 'HG=F': 'COMEX:HG1!', 'BZ=F': 'TVC:UKOIL', 'CL=F': 'TVC:USOIL' };
+      if (commMap[sym]) return commMap[sym];
+      return sym;
+    }
+
+    let activeDetailSym = null;
+    function renderTvChart(sym, market) {
+      const box = document.getElementById('tvChartBox');
+      const theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      const tvSym = encodeURIComponent(toTvSymbol(sym, market));
+      box.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${tvSym}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${theme==='dark'?'09090b':'fafafa'}&theme=${theme}&style=1&timezone=Europe%2FIstanbul&withdateranges=1&locale=tr" style="width:100%;height:100%;border:none" allowtransparency="true" frameborder="0"></iframe>`;
+    }
+
     window.showIndicators = (sym) => {
       const item = allItems.find(x => x.symbol === sym);
       if (!item || !item.indicators_json) return;
+      activeDetailSym = item;
+      renderTvChart(item.symbol, item.market);
       let parsed = null;
       try { parsed = JSON.parse(item.indicators_json); } catch { return; }
       const mat = Array.isArray(parsed) ? parsed : (parsed.matrix || []);
