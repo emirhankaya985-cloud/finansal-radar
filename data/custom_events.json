@@ -1,0 +1,6 @@
+[
+  {"date": "2026-12-30", "title": "TCMB PPK Faiz Karari Takibi", "category": "MACRO_TR", "impact": "HIGH"},
+  {"date": "2027-01-03", "title": "TUFE / Enflasyon Verisi (TR)", "category": "MACRO_TR", "impact": "HIGH"},
+  {"date": "2027-01-14", "title": "ABD CPI Enflasyon Verisi (NASDAQ/Crypto)", "category": "MACRO_US", "impact": "HIGH"},
+  {"date": "2027-01-28", "title": "FED FOMC Faiz Karari", "category": "MACRO_US", "impact": "HIGH"}
+]

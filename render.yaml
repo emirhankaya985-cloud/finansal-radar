@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: finansal-radar
+    runtime: python
+    region: frankfurt
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn server:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: DATABASE_URL
+        sync: false
+      - key: CALENDAR_ICS_URL
+        sync: false
+      - key: NTFY_TOPIC
+        sync: false
