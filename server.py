@@ -139,6 +139,43 @@ def api_markets():
     return jsonify({"db_backend": db.backend, "count": len(rows), "items": rows})
 
 
+@app.get("/api/live-prices")
+@_require_auth
+def api_live_prices():
+    """Fast live price refresh (Yahoo Finance intraday/latest) for currently tracked symbols."""
+    import yfinance as yf
+    from datetime import datetime, timezone
+
+    rows = db.list_snapshots()
+    if not rows:
+        return jsonify({"updated": 0, "items": []})
+    syms = [r["symbol"] for r in rows]
+    now = datetime.now(timezone.utc).isoformat()
+    updated_rows = []
+    try:
+        data = yf.download(syms, period="2d", interval="1d", group_by="ticker", progress=False, threads=True)
+        for r in rows:
+            sym = r["symbol"]
+            try:
+                df = data[sym] if len(syms) > 1 else data
+                closes = df["Close"].dropna().tolist()
+                if closes:
+                    price = round(float(closes[-1]), 4)
+                    prev = float(closes[-2]) if len(closes) >= 2 else price
+                    chg = round(((price - prev) / prev * 100.0) if prev else 0.0, 2)
+                    r["price"] = price
+                    r["change_pct"] = chg
+                    r["updated_at"] = now
+                    updated_rows.append(r)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    if updated_rows:
+        db.upsert_snapshots(updated_rows)
+    return jsonify({"updated": len(updated_rows), "updated_at": now, "items": db.list_snapshots()})
+
+
 @app.post("/api/scan")
 @_require_auth
 def api_scan():

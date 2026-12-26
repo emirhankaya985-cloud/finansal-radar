@@ -104,6 +104,7 @@
       </div>
       <div class="top-actions">
         <span id="dbBadge" class="pill mono">DB: ...</span>
+        <button id="liveToggle" class="mono primary" title="15 saniyede bir canlı fiyat akışı">CANLI: AÇIK (15sn)</button>
         <button id="themeToggle" class="mono">TEMA: SİYAH</button>
         <button id="logoutBtn" class="mono danger">ÇIKIŞ</button>
       </div>
@@ -574,6 +575,30 @@
     };
 
     function loadAll() { loadMarkets(); loadWatchlist(); loadAlerts(); loadCalendar(); loadNews(); loadReports(); loadSources(); }
+
+    let liveStreamOn = true;
+    let liveTimer = null;
+    async function pollLivePrices() {
+      if (!liveStreamOn || document.getElementById('appView').classList.contains('hidden')) return;
+      try {
+        const res = await fetch('/api/live-prices');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.items && data.items.length) {
+          allItems = currentMarket ? data.items.filter(x => x.market === currentMarket) : data.items;
+          document.getElementById('lastUpdate').textContent = 'CANLI · ' + new Date().toLocaleTimeString('tr-TR');
+          renderMarkets();
+        }
+      } catch {}
+    }
+    document.getElementById('liveToggle').onclick = () => {
+      liveStreamOn = !liveStreamOn;
+      const btn = document.getElementById('liveToggle');
+      btn.textContent = liveStreamOn ? 'CANLI: AÇIK (15sn)' : 'CANLI: KAPALI';
+      btn.classList.toggle('primary', liveStreamOn);
+      if (liveStreamOn) pollLivePrices();
+    };
+    liveTimer = setInterval(pollLivePrices, 15000);
 
     document.querySelectorAll('.mtab').forEach(btn => btn.onclick = () => {
       document.querySelectorAll('.mtab').forEach(b => b.classList.remove('active-tab'));
