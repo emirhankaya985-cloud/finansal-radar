@@ -419,7 +419,8 @@
       const box = document.getElementById('tvChartBox');
       const theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
       const tvSym = encodeURIComponent(toTvSymbol(sym, market));
-      box.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${tvSym}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${theme==='dark'?'09090b':'fafafa'}&theme=${theme}&style=1&timezone=Europe%2FIstanbul&withdateranges=1&locale=tr" style="width:100%;height:100%;border:none" allowtransparency="true" frameborder="0"></iframe>`;
+      const studies = encodeURIComponent(JSON.stringify(["BB@tv-basicstudies", "MAExp@tv-basicstudies"]));
+      box.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${tvSym}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${theme==='dark'?'09090b':'fafafa'}&theme=${theme}&style=1&timezone=Europe%2FIstanbul&withdateranges=1&locale=tr&studies=${studies}" style="width:100%;height:100%;border:none" allowtransparency="true" frameborder="0"></iframe>`;
     }
 
     window.showIndicators = (sym) => {
@@ -437,6 +438,11 @@
       let statsHtml = '';
       if (st) {
         statsHtml = `<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:4px">
+          <div class="status-card"><div class="kpi-label">DİRENÇ (PİVOT 10)</div><div class="mono down">${st.nearest_res ?? '—'} <small>(+${st.res_dist_pct ?? 0}%)</small></div></div>
+          <div class="status-card"><div class="kpi-label">DESTEK (PİVOT 10)</div><div class="mono up">${st.nearest_sup ?? '—'} <small>(-${st.sup_dist_pct ?? 0}%)</small></div></div>
+          <div class="status-card"><div class="kpi-label">DONCHIAN 20 KANALI</div><div class="mono">${st.dc_low ?? '—'} – ${st.dc_high ?? '—'}</div></div>
+          <div class="status-card"><div class="kpi-label">BOLLINGER 20/2 KANALI</div><div class="mono">${st.bb_lower ?? '—'} – ${st.bb_upper ?? '—'}</div></div>
+          <div class="status-card"><div class="kpi-label">ATR(14)x2 STOP · HACİM</div><div class="mono down">${st.long_stop ?? '—'} <span class="flat">· ${st.rel_vol ?? 0}x</span></div></div>
           <div class="status-card"><div class="kpi-label">1 AY GETİRİ</div><div class="mono ${st.ret_1m_pct>=0?'up':'down'}">${st.ret_1m_pct>=0?'+':''}${st.ret_1m_pct}%</div></div>
           <div class="status-card"><div class="kpi-label">50 EMA MESAFE</div><div class="mono ${st.ema50_dist_pct>=0?'up':'down'}">${st.ema50_dist_pct>=0?'+':''}${st.ema50_dist_pct}%</div></div>
           <div class="status-card"><div class="kpi-label">200 EMA MESAFE</div><div class="mono ${st.ema200_dist_pct>=0?'up':'down'}">${st.ema200_dist_pct>=0?'+':''}${st.ema200_dist_pct}%</div></div>

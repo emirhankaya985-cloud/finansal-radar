@@ -235,6 +235,30 @@ def evaluate_45_indicators(
     hi52 = max(highs[-252:]) if highs else c
     lo52 = min(lows[-252:]) if lows else c
     base_1m = closes[-22] if n >= 22 else closes[0]
+
+    # 985 Gelismis Analiz: Pivot Support/Resistance (pivotLen=10), Donchian 20, Bollinger 20/2, ATR14 x 2 Stop, RelVol
+    pivot_len = 10
+    res_pivots, sup_pivots = [], []
+    if n > pivot_len * 2:
+        for i in range(pivot_len, n - pivot_len):
+            if highs[i] == max(highs[i - pivot_len : i + pivot_len + 1]):
+                res_pivots.append(highs[i])
+            if lows[i] == min(lows[i - pivot_len : i + pivot_len + 1]):
+                sup_pivots.append(lows[i])
+    above_res = [lvl for lvl in res_pivots[-6:] if lvl > c]
+    below_sup = [lvl for lvl in sup_pivots[-6:] if lvl < c]
+    nearest_res = round(min(above_res), 2) if above_res else round(max(highs[-20:]), 2)
+    nearest_sup = round(max(below_sup), 2) if below_sup else round(min(lows[-20:]), 2)
+    res_dist_pct = round(((nearest_res / c) - 1.0) * 100.0, 2) if c else 0.0
+    sup_dist_pct = round((1.0 - (nearest_sup / c)) * 100.0, 2) if c else 0.0
+    atr14 = sum(trs[-14:]) / max(1, len(trs[-14:]))
+    long_stop = round(c - atr14 * 2.0, 2)
+    dc_high = round(max(highs[-20:]), 2)
+    dc_low = round(min(lows[-20:]), 2)
+    bb_upper = round(sma20 + 2.0 * std20, 2)
+    bb_lower = round(sma20 - 2.0 * std20, 2)
+    rel_vol = round((volumes[-1] / vol_sma20), 2) if vol_sma20 > 0 else 0.0
+
     stats = {
         "ema50_dist_pct": round(((c - ema50) / ema50 * 100.0) if ema50 else 0.0, 2),
         "ema200_dist_pct": round(((c - ema200) / ema200 * 100.0) if ema200 else 0.0, 2),
@@ -242,6 +266,17 @@ def evaluate_45_indicators(
         "high_52w": round(hi52, 2),
         "low_52w": round(lo52, 2),
         "from_52w_high_pct": round(((c - hi52) / hi52 * 100.0) if hi52 else 0.0, 2),
+        "nearest_res": nearest_res,
+        "nearest_sup": nearest_sup,
+        "res_dist_pct": res_dist_pct,
+        "sup_dist_pct": sup_dist_pct,
+        "dc_high": dc_high,
+        "dc_low": dc_low,
+        "bb_upper": bb_upper,
+        "bb_lower": bb_lower,
+        "atr14": round(atr14, 2),
+        "long_stop": long_stop,
+        "rel_vol": rel_vol,
     }
     return {
         "price": round(float(c), 4),
