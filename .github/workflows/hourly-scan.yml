@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - name: Run dynamic watchlist, news, calendar, SEC, and Telegram+ntfy pipeline
+      - name: Run dynamic watchlist, commodities, 45-ind, ±2% movers, Tier 2/3 macro reminders, and breaking news
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CALENDAR_ICS_URL: ${{ secrets.CALENDAR_ICS_URL }}
@@ -37,27 +37,49 @@ jobs:
           from app.calendar_sync import sync_calendar_events
           from app.news import fetch_news_for_symbols
           from app.sec_feed import fetch_sec_filings
-          from app.notifications import dispatch_high_impact_events, evaluate_price_alerts
+          from app.notifications import (
+              dispatch_breaking_news,
+              dispatch_high_impact_events,
+              dispatch_macro_reminders,
+              evaluate_mover_alerts,
+              evaluate_price_alerts,
+          )
 
           db = Database()
           db.seed_watchlist_if_empty(WATCHLIST)
-          db.add_watchlist_item('SNDK', 'NASDAQ', 'SanDisk')
-          db.add_watchlist_item('RKLB', 'NASDAQ', 'Rocket Lab')
+          for sym, mkt, name in [
+              ('SNDK', 'NASDAQ', 'SanDisk'),
+              ('RKLB', 'NASDAQ', 'Rocket Lab'),
+              ('GC=F', 'COMMODITY', 'Ons Altin (Gold)'),
+              ('SI=F', 'COMMODITY', 'Ons Gumus (Silver)'),
+              ('HG=F', 'COMMODITY', 'Bakir (Copper)'),
+              ('BZ=F', 'COMMODITY', 'Brent Petrol'),
+              ('CL=F', 'COMMODITY', 'WTI Ham Petrol'),
+          ]:
+              db.add_watchlist_item(sym, mkt, name)
+
           wl_rows = db.list_watchlist()
           grouped = {}
           for r in wl_rows:
               grouped.setdefault(r['market'], []).append((r['symbol'], r['name']))
+
           rows = scan_markets(custom_watchlist=grouped)
           saved = db.upsert_snapshots(rows)
           alert_res = evaluate_price_alerts(rows, db)
+          mover_res = evaluate_mover_alerts(rows, db, threshold_pct=2.0)
+
           evs = sync_calendar_events()
           nasdaq = [s for s, _ in grouped.get('NASDAQ', [])]
           sec_evs, sec_st = fetch_sec_filings(nasdaq)
           evs.extend(sec_evs)
           ev_saved = db.upsert_calendar_events(evs)
-          syms = [s for m in grouped.values() for s, _ in m][:12]
+          macro_rem = dispatch_macro_reminders(evs, db)
+          notif = dispatch_high_impact_events(evs, db)
+
+          syms = [s for m in grouped.values() for s, _ in m][:15]
           news_items, cb = fetch_news_for_symbols(syms)
           news_saved = db.upsert_news(news_items)
-          notif = dispatch_high_impact_events(evs, db)
-          print(f'backend={db.backend} watchlist={len(wl_rows)} scanned={saved} alerts={alert_res} events={ev_saved} sec={sec_st} news={news_saved} cb={cb} notif={notif}')
+          news_alerts = dispatch_breaking_news(news_items, db, max_per_run=3)
+
+          print(f'backend={db.backend} watchlist={len(wl_rows)} scanned={saved} alerts={alert_res} movers={mover_res} events={ev_saved} macro_rem={macro_rem} sec={sec_st} news={news_saved} news_alerts={news_alerts} cb={cb} notif={notif}')
           "

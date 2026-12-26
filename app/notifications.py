@@ -85,3 +85,74 @@ def evaluate_price_alerts(snapshots: list[dict[str, Any]], db: Any) -> dict[str,
             db.mark_notification_sent(notif_id)
             triggered += 1
     return {"alerts_triggered": triggered}
+
+
+def evaluate_mover_alerts(snapshots: list[dict[str, Any]], db: Any, threshold_pct: float = 2.0) -> dict[str, int]:
+    """Send idempotent daily Telegram+ntfy alerts for any asset (incl. Gold/Silver/Copper/Oil) moving >= +/-threshold_pct."""
+    from datetime import datetime, timezone
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    sent = 0
+    for s in snapshots:
+        chg = float(s.get("change_pct") or 0.0)
+        if abs(chg) < threshold_pct:
+            continue
+        direction = "UP" if chg > 0 else "DOWN"
+        sym = str(s["symbol"]).upper()
+        notif_id = f"mover:{sym}:{today}:{direction}"
+        if db.has_notification(notif_id):
+            continue
+        arrow = "YUKSELIS" if chg > 0 else "DUSUS"
+        msg = f"[Finansal Radar {arrow} {chg:+.2f}%]\n{sym} ({s.get('name', '')} · {s.get('market', '')})\nFiyat: {s.get('price')} | Skor: {s.get('score')}/100"
+        tg_ok, _ = send_telegram_message(msg)
+        ntfy_ok, _ = send_ntfy_message(f"{sym} {chg:+.2f}%", msg)
+        if tg_ok or ntfy_ok:
+            db.mark_notification_sent(notif_id)
+            sent += 1
+    return {"movers_sent": sent}
+
+
+def dispatch_macro_reminders(events: list[dict[str, Any]], db: Any) -> dict[str, int]:
+    """Send 1-day advance reminders for Tier-2 (MEDIUM) and Tier-3 (HIGH) macro calendar events (inflation, rates, etc.)."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc).date()
+    window = {now.isoformat(), (now + timedelta(days=1)).isoformat()}
+    sent = 0
+    for ev in events:
+        impact = str(ev.get("impact", "")).upper()
+        if impact not in {"HIGH", "MEDIUM"}:
+            continue
+        ev_date = str(ev.get("event_date", ""))[:10]
+        if ev_date not in window:
+            continue
+        notif_id = f"macro_rem:{ev['event_id']}:{ev_date}"
+        if db.has_notification(notif_id):
+            continue
+        tier = "3. KADEME (HIGH)" if impact == "HIGH" else "2. KADEME (MEDIUM)"
+        when = "BUGUN" if ev_date == now.isoformat() else "YARIN (ONCEDEN HATIRLATMA)"
+        msg = f"[Finansal Radar TAKVIM · {tier}]\n{when} ({ev_date})\n{ev.get('category', '')}: {ev.get('title', '')}"
+        tg_ok, _ = send_telegram_message(msg)
+        ntfy_ok, _ = send_ntfy_message(f"Takvim {when}", msg)
+        if tg_ok or ntfy_ok:
+            db.mark_notification_sent(notif_id)
+            sent += 1
+    return {"macro_reminders_sent": sent}
+
+
+def dispatch_breaking_news(news_items: list[dict[str, Any]], db: Any, max_per_run: int = 3) -> dict[str, int]:
+    """Send idempotent Telegram+ntfy alerts for newly discovered stock/commodity news (bounded to avoid spam)."""
+    sent = 0
+    for n in news_items:
+        if sent >= max_per_run:
+            break
+        notif_id = f"news:{n['news_id']}"
+        if db.has_notification(notif_id):
+            continue
+        msg = f"[Finansal Radar HABER · {n.get('symbol', '')}]\n{n.get('title', '')}\n{n.get('url', '')}"
+        tg_ok, _ = send_telegram_message(msg)
+        ntfy_ok, _ = send_ntfy_message(f"Haber: {n.get('symbol', '')}", msg, priority="default")
+        if tg_ok or ntfy_ok:
+            db.mark_notification_sent(notif_id)
+            sent += 1
+    return {"news_alerts_sent": sent}

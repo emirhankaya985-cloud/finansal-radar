@@ -39,6 +39,13 @@ WATCHLIST: dict[str, list[tuple[str, str]]] = {
         ("XRP-USD", "XRP"),
         ("AVAX-USD", "Avalanche"),
     ],
+    "COMMODITY": [
+        ("GC=F", "Ons Altin (Gold)"),
+        ("SI=F", "Ons Gumus (Silver)"),
+        ("HG=F", "Bakir (Copper)"),
+        ("BZ=F", "Brent Petrol"),
+        ("CL=F", "WTI Ham Petrol"),
+    ],
 }
 
 

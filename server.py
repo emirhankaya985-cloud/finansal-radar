@@ -170,7 +170,7 @@ def api_watchlist_add():
     if not parsed:
         return jsonify({"error": "invalid_symbol"}), 400
     market, symbol = parsed
-    if market_override in {"BIST", "NASDAQ", "CRYPTO"}:
+    if market_override in {"BIST", "NASDAQ", "CRYPTO", "COMMODITY"}:
         market = market_override
         if market == "BIST" and not symbol.endswith(".IS"):
             symbol = f"{symbol}.IS"
@@ -306,7 +306,7 @@ def api_alerts_add():
     if not parsed or target_price <= 0:
         return jsonify({"error": "invalid_alert"}), 400
     market, symbol = parsed
-    if market_override in {"BIST", "NASDAQ", "CRYPTO"}:
+    if market_override in {"BIST", "NASDAQ", "CRYPTO", "COMMODITY"}:
         market = market_override
         if market == "BIST" and not symbol.endswith(".IS"):
             symbol = f"{symbol}.IS"

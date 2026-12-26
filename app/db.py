@@ -164,7 +164,7 @@ class Database:
         placeholder = "%s" if self.backend == "postgres" else "?"
         with closing(self._connect()) as conn:
             cur = conn.cursor()
-            if market and market.upper() in {"BIST", "NASDAQ", "CRYPTO"}:
+            if market and market.upper() in {"BIST", "NASDAQ", "CRYPTO", "COMMODITY"}:
                 cur.execute(
                     f"SELECT symbol, market, name, price, change_pct, rsi14, trend, score, pos_count, indicators_json, updated_at FROM market_snapshots WHERE market = {placeholder} ORDER BY score DESC, symbol ASC",
                     (market.upper(),),
