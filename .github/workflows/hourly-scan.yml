@@ -1,0 +1,30 @@
+name: Hourly Market & Calendar Scan
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finansal-radar-hourly-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Run market and calendar scan
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CALENDAR_ICS_URL: ${{ secrets.CALENDAR_ICS_URL }}
+        run: |
+          python -c "from app.db import Database; from app.markets import scan_markets; from app.calendar_sync import sync_calendar_events; db = Database(); rows = scan_markets(); saved = db.upsert_snapshots(rows); evs = sync_calendar_events(); ev_saved = db.upsert_calendar_events(evs); print(f'backend={db.backend} scanned={saved} calendar_events={ev_saved}')"

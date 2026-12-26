@@ -1,7 +1,9 @@
-"""Finansal Radar web server (Flask + Gunicorn) for Render Free & local usage."""
+"""Finansal Radar web server (Flask + Gunicorn) with fail-closed auth for personal calendar & mutations."""
 from __future__ import annotations
 
+import hmac
 import os
+from functools import wraps
 from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 
@@ -16,9 +18,28 @@ app = Flask(__name__, static_folder=str(PUBLIC_DIR))
 db = Database()
 
 
+def _require_api_token(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        expected = os.getenv("RADAR_API_TOKEN", "").strip()
+        if not expected:
+            return jsonify({"error": "auth_not_configured", "message": "RADAR_API_TOKEN must be set before accessing protected endpoints"}), 503
+        auth = request.headers.get("Authorization", "")
+        token = auth[7:].strip() if auth.startswith("Bearer ") else ""
+        if not token or not hmac.compare_digest(token, expected):
+            return jsonify({"error": "unauthorized"}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
+
 @app.get("/healthz")
 def healthz():
-    return jsonify({"status": "ok", "service": "finansal-radar", "db_backend": db.backend})
+    return jsonify({
+        "status": "ok",
+        "service": "finansal-radar",
+        "db_backend": db.backend,
+        "auth_configured": bool(os.getenv("RADAR_API_TOKEN", "").strip()),
+    })
 
 
 @app.get("/")
@@ -34,6 +55,7 @@ def api_markets():
 
 
 @app.post("/api/scan")
+@_require_api_token
 def api_scan():
     payload = request.get_json(silent=True) or {}
     markets = payload.get("markets")
@@ -43,6 +65,7 @@ def api_scan():
 
 
 @app.get("/api/calendar")
+@_require_api_token
 def api_calendar():
     events = db.list_calendar_events(limit=50)
     if not events:
@@ -53,6 +76,7 @@ def api_calendar():
 
 
 @app.post("/api/calendar/sync")
+@_require_api_token
 def api_calendar_sync():
     synced = sync_calendar_events()
     saved = db.upsert_calendar_events(synced)

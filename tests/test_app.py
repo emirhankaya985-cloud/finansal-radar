@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,6 +6,7 @@ from pathlib import Path
 from app.calendar_sync import load_custom_events, parse_ics_events
 from app.db import Database
 from app.markets import WATCHLIST, compute_rsi, score_asset
+from app.watchlist import load_tradingview_watchlist, parse_tradingview_entry
 
 
 class FinansalRadarTests(unittest.TestCase):
@@ -22,7 +24,7 @@ class FinansalRadarTests(unittest.TestCase):
         self.assertEqual(trend, "BULLISH")
         self.assertGreaterEqual(score, 65)
 
-    def test_sqlite_db_roundtrip(self):
+    def test_sqlite_db_roundtrip_and_idempotent_calendar(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = Database(database_url="", sqlite_path=Path(tmp) / "test.db")
             self.assertEqual(db.backend, "sqlite")
@@ -45,6 +47,18 @@ class FinansalRadarTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["symbol"], "BTC-USD")
 
+            # Idempotent calendar upsert (no duplicates)
+            ev = {
+                "event_id": "abc123",
+                "title": "FED FOMC",
+                "event_date": "2027-01-28",
+                "category": "MACRO_US",
+                "impact": "HIGH",
+                "source": "market_calendar",
+            }
+            db.upsert_calendar_events([ev, ev])
+            self.assertEqual(len(db.list_calendar_events()), 1)
+
     def test_calendar_ics_and_custom_events(self):
         sample_ics = "BEGIN:VEVENT\nSUMMARY:FOMC Toplantisi\nDTSTART:20270128T190000Z\nEND:VEVENT"
         parsed = parse_ics_events(sample_ics)
@@ -52,6 +66,35 @@ class FinansalRadarTests(unittest.TestCase):
         self.assertEqual(parsed[0]["event_date"], "2027-01-28")
         custom = load_custom_events()
         self.assertGreaterEqual(len(custom), 1)
+
+    def test_tradingview_watchlist_parser(self):
+        self.assertEqual(parse_tradingview_entry("NASDAQ:NVDA"), ("NASDAQ", "NVDA"))
+        self.assertEqual(parse_tradingview_entry("BIST:THYAO"), ("BIST", "THYAO.IS"))
+        self.assertEqual(parse_tradingview_entry("BINANCE:BTCUSDT"), ("CRYPTO", "BTC-USD"))
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "tv.txt"
+            p.write_text("# comment\nNASDAQ:AAPL,BIST:ASELS,NASDAQ:AAPL,BINANCE:ETHUSDT\n", encoding="utf-8")
+            grouped = load_tradingview_watchlist(p)
+            self.assertEqual(len(grouped["NASDAQ"]), 1)
+            self.assertEqual(grouped["BIST"][0][0], "ASELS.IS")
+            self.assertEqual(grouped["CRYPTO"][0][0], "ETH-USD")
+
+    def test_calendar_api_fail_closed_auth(self):
+        import server
+
+        client = server.app.test_client()
+        prev = os.environ.pop("RADAR_API_TOKEN", None)
+        try:
+            self.assertEqual(client.get("/api/calendar").status_code, 503)
+            os.environ["RADAR_API_TOKEN"] = "test-secret-token"
+            self.assertEqual(client.get("/api/calendar").status_code, 401)
+            self.assertEqual(client.get("/api/calendar", headers={"Authorization": "Bearer wrong"}).status_code, 401)
+            self.assertEqual(client.get("/api/calendar", headers={"Authorization": "Bearer test-secret-token"}).status_code, 200)
+        finally:
+            if prev is None:
+                os.environ.pop("RADAR_API_TOKEN", None)
+            else:
+                os.environ["RADAR_API_TOKEN"] = prev
 
 
 if __name__ == "__main__":
