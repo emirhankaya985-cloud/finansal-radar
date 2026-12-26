@@ -62,8 +62,12 @@ def load_custom_events(path: Path | None = None) -> list[dict[str, Any]]:
     return out
 
 
-def sync_calendar_events(ics_url: str | None = None) -> list[dict[str, Any]]:
+def sync_calendar_events(ics_url: str | None = None, include_macro: bool = True) -> list[dict[str, Any]]:
     events = load_custom_events()
+    if include_macro:
+        from app.economic import fetch_macro_calendar
+        macro_events, _ = fetch_macro_calendar()
+        events.extend(macro_events)
     url = (ics_url if ics_url is not None else os.getenv("CALENDAR_ICS_URL", "")).strip()
     if url.startswith(("http://", "https://")):
         try:

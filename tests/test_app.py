@@ -5,8 +5,11 @@ from pathlib import Path
 
 from app.calendar_sync import load_custom_events, parse_ics_events
 from app.db import Database
+from app.economic import parse_ff_calendar
 from app.markets import WATCHLIST, compute_rsi, score_asset
 from app.news import parse_google_news_rss
+from app.ntfy import send_high_impact_alerts
+from app.price_reaction import compute_price_reaction
 from app.sec_feed import fetch_sec_filings
 from app.watchlist import load_tradingview_watchlist, parse_tradingview_entry
 
@@ -112,6 +115,33 @@ class FinansalRadarTests(unittest.TestCase):
         finally:
             if prev is not None:
                 os.environ["SEC_USER_AGENT"] = prev
+
+    def test_macro_calendar_ntfy_guard_and_price_reaction(self):
+        parsed = parse_ff_calendar([
+            {"country": "USD", "impact": "High", "title": "CPI y/y", "date": "2027-01-14T13:30:00Z"},
+            {"country": "JPY", "impact": "High", "title": "BOJ", "date": "2027-01-14T03:00:00Z"},
+            {"country": "TRY", "impact": "Low", "title": "Minor", "date": "2027-01-14T07:00:00Z"},
+        ])
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["category"], "MACRO_USD")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(database_url="", sqlite_path=Path(tmp) / "ntfy.db")
+            prev = os.environ.pop("NTFY_TOPIC", None)
+            try:
+                res = send_high_impact_alerts(parsed, db)
+                self.assertEqual(res["status"], "skipped_no_topic")
+            finally:
+                if prev is not None:
+                    os.environ["NTFY_TOPIC"] = prev
+
+        # Price reaction: completed vs pending
+        done = compute_price_reaction("2026-12-20", [("2026-12-19", 100.0), ("2026-12-21", 105.0)])
+        self.assertEqual(done["status"], "completed")
+        self.assertEqual(done["reaction_pct"], 5.0)
+        pending = compute_price_reaction("2026-12-26", [("2026-12-25", 100.0)])
+        self.assertEqual(pending["status"], "pending")
+        self.assertIsNone(pending["reaction_pct"])
 
 
 if __name__ == "__main__":

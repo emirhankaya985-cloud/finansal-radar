@@ -76,6 +76,12 @@ class Database:
                 source TEXT NOT NULL
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS sent_notifications (
+                notif_id TEXT PRIMARY KEY,
+                sent_at TEXT NOT NULL
+            )
+            """,
         ]
         with closing(self._connect()) as conn:
             cur = conn.cursor()
@@ -201,3 +207,20 @@ class Database:
             )
             cols = [d[0] for d in cur.description]
             return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def has_notification(self, notif_id: str) -> bool:
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT 1 FROM sent_notifications WHERE notif_id = {placeholder}", (notif_id,))
+            return cur.fetchone() is not None
+
+    def mark_notification_sent(self, notif_id: str) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        sql = f"INSERT INTO sent_notifications (notif_id, sent_at) VALUES ({placeholder}, {placeholder}) ON CONFLICT(notif_id) DO NOTHING"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(sql, (notif_id, now))
+            if self.backend == "sqlite":
+                conn.commit()
