@@ -242,8 +242,19 @@
 
     <!-- VIEW: REPORTS (PDF) -->
     <div id="view-reports" class="view-section hidden">
+      <div class="toolbar">
+        <span style="color:var(--muted);font-size:.85rem">CHARTIST Kurumsal Master Rapor Motoru (Pivot, TP1/TP2/TP3, Stop-Loss, Portföy Dağılımı)</span>
+        <div class="row">
+          <button id="genMasterBtn" class="primary">CANLI MASTER RAPOR OLUŞTUR</button>
+          <button onclick="window.print()">PDF OLARAK YAZDIR</button>
+        </div>
+      </div>
+      <section id="liveMasterPanel" class="panel hidden">
+        <div class="panel-head"><span id="masterHeader">CANLI MASTER RAPOR</span><span id="masterAlloc" class="mono up">—</span></div>
+        <div id="masterBody" class="panel-body" style="padding:14px"></div>
+      </section>
       <section class="panel">
-        <div class="panel-head"><span>ARAŞTIRMA &amp; PİYASA RAPORLARI (PDF)</span><span id="repCount" class="mono" style="color:var(--muted)">0</span></div>
+        <div class="panel-head"><span>KAYITLI ARAŞTIRMA &amp; PİYASA RAPORLARI (PDF)</span><span id="repCount" class="mono" style="color:var(--muted)">0</span></div>
         <div id="reportsList" class="list"><div class="empty">Yükleniyor...</div></div>
       </section>
       <section id="pdfViewerPanel" class="panel hidden">
@@ -461,6 +472,19 @@
       document.getElementById('pdfViewerTitle').textContent = title;
       document.getElementById('pdfFrame').src = url;
       document.getElementById('pdfViewerPanel').classList.remove('hidden');
+    };
+    document.getElementById('genMasterBtn').onclick = async () => {
+      const btn = document.getElementById('genMasterBtn'); btn.disabled = true; btn.textContent = 'ÜRETİLİYOR...';
+      const res = await fetch('/api/reports/live-master');
+      btn.disabled = false; btn.textContent = 'CANLI MASTER RAPOR OLUŞTUR';
+      if (!res.ok) return;
+      const r = await res.json();
+      document.getElementById('liveMasterPanel').classList.remove('hidden');
+      document.getElementById('masterHeader').textContent = `CANLI MASTER RAPOR · ${r.generated_at} · SKOR: ${r.summary.avg_score}/100 (${r.summary.regime})`;
+      document.getElementById('masterAlloc').textContent = `ÖNERİLEN DAĞILIM: ${r.summary.allocation}`;
+      const mHtml = Object.entries(r.markets || {}).map(([k, v]) => `<div class="status-card"><div class="kpi-label">${k} (${v.count})</div><div class="mono">Ort: <b>${v.avg_score}</b> · Boğa: %${v.bullish_pct} · Lider: <b>${v.leader}</b></div></div>`).join('');
+      const tHtml = (r.top_picks || []).map(x => `<tr><td class="mono"><b>${x.symbol}</b></td><td><span class="tag mono">${x.market}</span></td><td class="mono up">${x.signal}</td><td class="num mono">${x.price}</td><td class="num mono up">${x.levels.TP1}</td><td class="num mono up">${x.levels.TP2}</td><td class="num mono up">${x.levels.TP3}</td><td class="num mono down">${x.levels.SL}</td><td class="num mono"><b>${x.score}</b></td></tr>`).join('');
+      document.getElementById('masterBody').innerHTML = `<div class="status-grid" style="padding:0 0 14px">${mHtml}</div><table><thead><tr><th>SEMBOL</th><th>PİYASA</th><th>SİNYAL</th><th class="num">FİYAT</th><th class="num">TP1</th><th class="num">TP2</th><th class="num">TP3</th><th class="num">STOP (SL)</th><th class="num">SKOR</th></tr></thead><tbody>${tHtml}</tbody></table>`;
     };
 
     async function loadAlerts() {

@@ -13,6 +13,7 @@ from app.db import Database
 from app.markets import WATCHLIST, scan_markets
 from app.news import fetch_news_for_symbols
 from app.notifications import dispatch_high_impact_events, evaluate_price_alerts, send_ntfy_message, send_telegram_message
+from app.report_engine import build_master_report
 from app.sec_feed import fetch_sec_filings
 from app.watchlist import parse_tradingview_entry
 
@@ -265,6 +266,14 @@ def api_reports_list():
             "url": f"/api/reports/{p.name}",
         })
     return jsonify({"count": len(items), "items": items})
+
+
+@app.get("/api/reports/live-master")
+@_require_auth
+def api_live_master_report():
+    snapshots = db.list_snapshots()
+    events = db.list_calendar_events(limit=15)
+    return jsonify(build_master_report(snapshots, events))
 
 
 @app.get("/api/reports/<path:filename>")

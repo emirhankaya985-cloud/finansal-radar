@@ -10,6 +10,7 @@ from app.markets import WATCHLIST, compute_rsi, score_asset
 from app.news import parse_google_news_rss
 from app.ntfy import send_high_impact_alerts
 from app.price_reaction import compute_price_reaction
+from app.report_engine import build_master_report, compute_pivots, compute_tp_sl
 from app.sec_feed import fetch_sec_filings
 from app.watchlist import load_tradingview_watchlist, parse_tradingview_entry
 
@@ -181,6 +182,19 @@ class FinansalRadarTests(unittest.TestCase):
                 os.environ.pop("RADAR_API_TOKEN", None)
             else:
                 os.environ["RADAR_API_TOKEN"] = prev
+
+    def test_master_report_engine(self):
+        piv = compute_pivots(110.0, 90.0, 100.0)
+        self.assertEqual(piv["PP"], 100.0)
+        lv = compute_tp_sl(100.0, "BULLISH")
+        self.assertGreater(lv["TP1"], 100.0)
+        self.assertLess(lv["SL"], 100.0)
+        rep = build_master_report(
+            [{"symbol": "THYAO.IS", "market": "BIST", "name": "THY", "price": 300.0, "change_pct": 2.0, "rsi14": 55.0, "trend": "BULLISH", "score": 80}],
+            [],
+        )
+        self.assertEqual(rep["summary"]["total"], 1)
+        self.assertEqual(rep["top_picks"][0]["signal"], "GÜÇLÜ AL")
 
 
 if __name__ == "__main__":
