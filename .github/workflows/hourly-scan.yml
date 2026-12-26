@@ -22,12 +22,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - name: Run full market, news, calendar, SEC, and HIGH-only ntfy pipeline
+      - name: Run dynamic watchlist, news, calendar, SEC, and Telegram+ntfy pipeline
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CALENDAR_ICS_URL: ${{ secrets.CALENDAR_ICS_URL }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           python -c "
           from app.db import Database
@@ -35,19 +37,24 @@ jobs:
           from app.calendar_sync import sync_calendar_events
           from app.news import fetch_news_for_symbols
           from app.sec_feed import fetch_sec_filings
-          from app.ntfy import send_high_impact_alerts
+          from app.notifications import dispatch_high_impact_events
 
           db = Database()
-          rows = scan_markets()
+          db.seed_watchlist_if_empty(WATCHLIST)
+          wl_rows = db.list_watchlist()
+          grouped = {}
+          for r in wl_rows:
+              grouped.setdefault(r['market'], []).append((r['symbol'], r['name']))
+          rows = scan_markets(custom_watchlist=grouped)
           saved = db.upsert_snapshots(rows)
           evs = sync_calendar_events()
-          nasdaq = [s for s, _ in WATCHLIST.get('NASDAQ', [])]
+          nasdaq = [s for s, _ in grouped.get('NASDAQ', [])]
           sec_evs, sec_st = fetch_sec_filings(nasdaq)
           evs.extend(sec_evs)
           ev_saved = db.upsert_calendar_events(evs)
-          syms = [s for m in WATCHLIST.values() for s, _ in m][:12]
+          syms = [s for m in grouped.values() for s, _ in m][:12]
           news_items, cb = fetch_news_for_symbols(syms)
           news_saved = db.upsert_news(news_items)
-          ntfy_res = send_high_impact_alerts(evs, db)
-          print(f'backend={db.backend} scanned={saved} events={ev_saved} sec={sec_st} news={news_saved} cb={cb} ntfy={ntfy_res}')
+          notif = dispatch_high_impact_events(evs, db)
+          print(f'backend={db.backend} watchlist={len(wl_rows)} scanned={saved} events={ev_saved} sec={sec_st} news={news_saved} cb={cb} notif={notif}')
           "

@@ -6,183 +6,204 @@
   <title>FINANSAL RADAR // MONOCHROME TERMINAL</title>
   <style>
     :root, [data-theme="dark"] {
-      --bg: #09090b;
-      --surface: #111114;
-      --surface-hover: #18181c;
-      --border: #27272a;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --inv-bg: #fafafa;
-      --inv-text: #09090b;
-      --up: #4ade80;
-      --down: #f87171;
-      --flat: #d4d4d8;
+      --bg: #09090b; --surface: #111114; --surface-hover: #18181c;
+      --border: #27272a; --text: #fafafa; --muted: #a1a1aa;
+      --inv-bg: #fafafa; --inv-text: #09090b;
+      --up: #4ade80; --down: #f87171; --flat: #d4d4d8;
     }
     [data-theme="light"] {
-      --bg: #fafafa;
-      --surface: #ffffff;
-      --surface-hover: #f4f4f5;
-      --border: #d4d4d8;
-      --text: #09090b;
-      --muted: #52525b;
-      --inv-bg: #09090b;
-      --inv-text: #fafafa;
-      --up: #15803d;
-      --down: #b91c1c;
-      --flat: #52525b;
+      --bg: #fafafa; --surface: #ffffff; --surface-hover: #f4f4f5;
+      --border: #d4d4d8; --text: #09090b; --muted: #52525b;
+      --inv-bg: #09090b; --inv-text: #fafafa;
+      --up: #15803d; --down: #b91c1c; --flat: #52525b;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      -webkit-font-smoothing: antialiased;
-      transition: background .15s ease, color .15s ease;
-    }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; transition: background .15s, color .15s; }
     .mono { font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', monospace; }
-    .shell { max-width: 1380px; margin: 0 auto; padding: 20px; }
+    .hidden { display: none !important; }
 
-    /* Top Bar */
-    .topbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
-    }
+    /* Login Gate */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-box { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); padding: 28px; }
+    .login-box h1 { margin: 0 0 6px; font-size: 1.2rem; letter-spacing: .12em; }
+    .login-box p { margin: 0 0 20px; color: var(--muted); font-size: .85rem; }
+    .login-box input { width: 100%; margin-bottom: 12px; }
+    .login-box button { width: 100%; }
+    .err { color: var(--down); font-size: .8rem; margin-top: 10px; min-height: 18px; }
+
+    /* App Layout */
+    .shell { max-width: 1400px; margin: 0 auto; padding: 18px 20px; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
     .brand { display: flex; align-items: baseline; gap: 12px; }
-    .brand h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.12em; font-weight: 800; }
-    .brand span { font-size: .75rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+    .brand h1 { margin: 0; font-size: 1.2rem; letter-spacing: .12em; font-weight: 800; }
+    .brand span { font-size: .72rem; color: var(--muted); letter-spacing: .06em; }
     .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .pill {
-      font-size: .75rem; padding: 5px 10px; border: 1px solid var(--border);
-      background: var(--surface); color: var(--muted); letter-spacing: .04em;
-    }
+    .pill { font-size: .72rem; padding: 5px 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 
-    /* KPI Strip */
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      border-left: 1px solid var(--border); border-bottom: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-    @media (max-width: 820px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-    .kpi {
-      padding: 14px 16px; background: var(--surface);
-      border-right: 1px solid var(--border);
-    }
-    .kpi-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
-    .kpi-val { font-size: 1.35rem; font-weight: 700; }
+    /* Nav Menu */
+    .nav { display: flex; gap: 0; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    .nav button { border: none; border-right: 1px solid var(--border); border-bottom: 2px solid transparent; padding: 12px 18px; background: var(--surface); color: var(--muted); }
+    .nav button.active { color: var(--text); border-bottom-color: var(--text); background: var(--bg); }
 
-    /* Toolbar */
-    .toolbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 10px; margin-bottom: 16px;
-    }
-    .tabs, .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    button, input {
-      background: var(--surface); color: var(--text); border: 1px solid var(--border);
-      padding: 8px 12px; font-size: .82rem; border-radius: 0; outline: none;
-    }
+    /* Controls */
+    button, input, select { background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; font-size: .82rem; border-radius: 0; outline: none; }
     button { cursor: pointer; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
     button:hover { background: var(--surface-hover); }
-    button.active, button.primary { background: var(--inv-bg); color: var(--inv-text); border-color: var(--inv-bg); }
+    button.primary, button.active-tab { background: var(--inv-bg); color: var(--inv-text); border-color: var(--inv-bg); }
+    button.danger { color: var(--down); border-color: var(--border); }
     button:disabled { opacity: .5; cursor: wait; }
-    input { min-width: 190px; }
-    input:focus { border-color: var(--text); }
 
-    /* Main Grid */
-    .main-grid { display: grid; grid-template-columns: 2.1fr 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); border-left: 1px solid var(--border); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    @media (max-width: 820px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { padding: 12px 16px; background: var(--surface); border-right: 1px solid var(--border); }
+    .kpi-label { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+    .kpi-val { font-size: 1.25rem; font-weight: 700; }
+
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
     .panel { background: var(--surface); border: 1px solid var(--border); margin-bottom: 16px; }
-    .panel-head {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 11px 14px; border-bottom: 1px solid var(--border);
-      font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-    }
-    .panel-body { padding: 0; overflow-x: auto; }
-
+    .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: .74rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .panel-body { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: .86rem; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    th { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
     tbody tr:hover { background: var(--surface-hover); }
     .num { text-align: right; }
     .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
-    .tag {
-      display: inline-block; padding: 2px 6px; font-size: .68rem;
-      border: 1px solid var(--border); letter-spacing: .06em; text-transform: uppercase;
-    }
-
+    .tag { display: inline-block; padding: 2px 6px; font-size: .68rem; border: 1px solid var(--border); }
     .list { padding: 6px 14px; }
-    .list-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .list-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
     .list-item:last-child { border-bottom: none; }
-    .meta { font-size: .72rem; color: var(--muted); margin-bottom: 4px; }
-    a { color: var(--text); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    .meta { font-size: .72rem; color: var(--muted); margin-bottom: 3px; }
+    a { color: var(--text); text-decoration: none; } a:hover { text-decoration: underline; }
     .empty { padding: 18px 14px; color: var(--muted); font-size: .85rem; }
+    .status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px; }
+    @media (max-width: 720px) { .status-grid { grid-template-columns: repeat(2, 1fr); } }
+    .status-card { border: 1px solid var(--border); padding: 12px; background: var(--bg); }
   </style>
 </head>
 <body>
-  <div class="shell">
+  <!-- LOGIN SCREEN -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-box">
+      <h1 class="mono">FINANSAL RADAR</h1>
+      <p>Korumalı kişisel finans terminali. Devam etmek için erişim şifresini girin.</p>
+      <input id="loginPassword" class="mono" type="password" placeholder="Erişim şifresi..." autocomplete="current-password" />
+      <button id="loginBtn" class="primary">GİRİŞ YAP</button>
+      <div id="loginErr" class="err mono"></div>
+    </div>
+  </div>
+
+  <!-- PROTECTED TERMINAL -->
+  <div id="appView" class="shell hidden">
     <header class="topbar">
       <div class="brand">
         <h1 class="mono">FINANSAL RADAR</h1>
-        <span>BIST · NASDAQ · CRYPTO · MACRO CALENDAR</span>
+        <span>BIST · NASDAQ · CRYPTO · TAKVİM · BİLDİRİM</span>
       </div>
       <div class="top-actions">
         <span id="dbBadge" class="pill mono">DB: ...</span>
-        <button id="themeToggle" class="mono" title="Siyah / Beyaz Tema Değiştir">TEMA: SİYAH</button>
+        <button id="themeToggle" class="mono">TEMA: SİYAH</button>
+        <button id="logoutBtn" class="mono danger">ÇIKIŞ</button>
       </div>
     </header>
 
+    <nav class="nav">
+      <button class="nav-btn active" data-view="markets">PİYASALAR</button>
+      <button class="nav-btn" data-view="watchlist">TAKİP LİSTESİ</button>
+      <button class="nav-btn" data-view="calendar">TAKVİM &amp; SEC</button>
+      <button class="nav-btn" data-view="news">HABERLER</button>
+      <button class="nav-btn" data-view="sources">KAYNAKLAR &amp; BİLDİRİM</button>
+    </nav>
+
     <section class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">İzlenen Varlık</div><div id="kpiCount" class="kpi-val mono">0</div></div>
+      <div class="kpi"><div class="kpi-label">Taranan Varlık</div><div id="kpiCount" class="kpi-val mono">0</div></div>
       <div class="kpi"><div class="kpi-label">Bullish Sinyal</div><div id="kpiBull" class="kpi-val mono up">0</div></div>
       <div class="kpi"><div class="kpi-label">En Yüksek Skor</div><div id="kpiTop" class="kpi-val mono">—</div></div>
-      <div class="kpi"><div class="kpi-label">Takvim / SEC</div><div id="kpiCal" class="kpi-val mono">—</div></div>
+      <div class="kpi"><div class="kpi-label">Takvim / SEC</div><div id="kpiCal" class="kpi-val mono">0</div></div>
     </section>
 
-    <div class="toolbar">
-      <div class="tabs">
-        <button class="tab active" data-market="">TÜMÜ</button>
-        <button class="tab" data-market="BIST">BIST</button>
-        <button class="tab" data-market="NASDAQ">NASDAQ</button>
-        <button class="tab" data-market="CRYPTO">COIN</button>
-        <input id="searchInput" class="mono" type="text" placeholder="Sembol ara (NVDA, THYAO...)" />
+    <!-- VIEW: MARKETS -->
+    <div id="view-markets" class="view-section">
+      <div class="toolbar">
+        <div class="row">
+          <button class="mtab active-tab" data-market="">TÜMÜ</button>
+          <button class="mtab" data-market="BIST">BIST</button>
+          <button class="mtab" data-market="NASDAQ">NASDAQ</button>
+          <button class="mtab" data-market="CRYPTO">COIN</button>
+          <input id="searchInput" class="mono" type="text" placeholder="Sembol ara..." />
+        </div>
+        <button id="scanBtn" class="primary">CANLI TARA (TAKİP LİSTESİ)</button>
       </div>
-      <div class="actions">
-        <input id="tokenInput" class="mono" type="password" placeholder="RADAR_API_TOKEN" />
-        <button id="scanBtn" class="primary">CANLI TARA</button>
-        <button id="calBtn">TAKVİM &amp; SEC</button>
-      </div>
+      <section class="panel">
+        <div class="panel-head"><span>PİYASA TERMİNALİ</span><span id="lastUpdate" class="mono" style="color:var(--muted)">—</span></div>
+        <div class="panel-body">
+          <table>
+            <thead><tr><th>SEMBOL</th><th>PİYASA</th><th class="num">FİYAT</th><th class="num">DEĞİŞİM</th><th class="num">RSI(14)</th><th>TREND</th><th class="num">SKOR</th></tr></thead>
+            <tbody id="marketBody"><tr><td colspan="7" class="empty">Yükleniyor...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
     </div>
 
-    <div class="main-grid">
-      <div>
-        <section class="panel">
-          <div class="panel-head"><span>PİYASA TERMİNALİ</span><span id="lastUpdate" class="mono" style="color:var(--muted)">—</span></div>
-          <div class="panel-body">
-            <table>
-              <thead>
-                <tr>
-                  <th>SEMBOL</th><th>PİYASA</th><th class="num">FİYAT</th>
-                  <th class="num">DEĞİŞİM</th><th class="num">RSI(14)</th>
-                  <th>TREND</th><th class="num">SKOR</th>
-                </tr>
-              </thead>
-              <tbody id="marketBody">
-                <tr><td colspan="7" class="empty">Veri yükleniyor...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head"><span>ŞİRKET &amp; PİYASA HABERLERİ (RSS)</span><span class="mono" style="color:var(--muted)">GOOGLE NEWS</span></div>
-          <div id="newsList" class="list"><div class="empty">Yükleniyor...</div></div>
-        </section>
-      </div>
-
+    <!-- VIEW: WATCHLIST -->
+    <div id="view-watchlist" class="view-section hidden">
       <section class="panel">
-        <div class="panel-head"><span>MAKRO TAKVİM &amp; SEC EDGAR</span><span class="mono" style="color:var(--muted)">PROTECTED</span></div>
-        <div id="calendarList" class="list"><div class="empty">Kişisel takvim için RADAR_API_TOKEN girin.</div></div>
+        <div class="panel-head"><span>TAKİP LİSTESİNE SEMBOL EKLE</span><span class="mono" style="color:var(--muted)">NEON DB KALICI</span></div>
+        <div style="padding:14px" class="row">
+          <select id="wlMarket">
+            <option value="BIST">BIST (otomatik .IS)</option>
+            <option value="NASDAQ">NASDAQ / ABD</option>
+            <option value="CRYPTO">COIN (otomatik -USD)</option>
+          </select>
+          <input id="wlSymbol" class="mono" type="text" placeholder="Sembol (THYAO, NVDA, BTC...)" />
+          <input id="wlName" type="text" placeholder="İsim (isteğe bağlı)" />
+          <button id="wlAddBtn" class="primary">EKLE</button>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span>AKTİF TAKİP LİSTESİ</span><span id="wlCount" class="mono" style="color:var(--muted)">0</span></div>
+        <div id="watchlistList" class="list"><div class="empty">Yükleniyor...</div></div>
+      </section>
+    </div>
+
+    <!-- VIEW: CALENDAR -->
+    <div id="view-calendar" class="view-section hidden">
+      <div class="toolbar">
+        <span style="color:var(--muted);font-size:.85rem">Makroekonomik Takvim + Kişisel Google Takvim (ICS) + SEC EDGAR</span>
+        <button id="calBtn" class="primary">TAKVİM &amp; SEC SENKRONİZE ET</button>
+      </div>
+      <section class="panel">
+        <div class="panel-head"><span>YAKLAŞAN OLAYLAR</span></div>
+        <div id="calendarList" class="list"><div class="empty">Yükleniyor...</div></div>
+      </section>
+    </div>
+
+    <!-- VIEW: NEWS -->
+    <div id="view-news" class="view-section hidden">
+      <section class="panel">
+        <div class="panel-head"><span>ŞİRKET &amp; PİYASA HABERLERİ (GOOGLE NEWS RSS)</span></div>
+        <div id="newsList" class="list"><div class="empty">Yükleniyor...</div></div>
+      </section>
+    </div>
+
+    <!-- VIEW: SOURCES & NOTIFICATIONS -->
+    <div id="view-sources" class="view-section hidden">
+      <section class="panel">
+        <div class="panel-head"><span>BİLDİRİM &amp; TAKVİM ENTEGRASYON DURUMU</span><button id="testNotifyBtn" class="primary">TEST BİLDİRİMİ GÖNDER</button></div>
+        <div id="integrationGrid" class="status-grid"></div>
+        <div id="notifyResult" class="mono" style="padding:0 14px 12px;font-size:.8rem;color:var(--muted)"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span>ÖZEL FİNANS SİTELERİ / KAYNAKLARIM</span></div>
+        <div style="padding:14px" class="row">
+          <input id="srcName" type="text" placeholder="Site adı (örn. TradingView)" />
+          <input id="srcUrl" class="mono" type="url" placeholder="https://..." style="min-width:260px" />
+          <input id="srcCat" class="mono" type="text" placeholder="Kategori (BIST/COIN)" style="width:140px" />
+          <button id="srcAddBtn" class="primary">SİTE EKLE</button>
+        </div>
+        <div id="sourcesList" class="list"><div class="empty">Henüz özel kaynak eklenmedi.</div></div>
       </section>
     </div>
   </div>
@@ -191,53 +212,86 @@
     let currentMarket = '';
     let allItems = [];
 
-    // Theme: Dark default, persisted in localStorage
-    const savedTheme = localStorage.getItem('fr_theme') || 'dark';
+    // Theme: Dark default
     function applyTheme(theme) {
       document.documentElement.setAttribute('data-theme', theme);
       localStorage.setItem('fr_theme', theme);
-      document.getElementById('themeToggle').textContent = theme === 'dark' ? 'TEMA: SİYAH' : 'TEMA: BEYAZ';
+      const btn = document.getElementById('themeToggle');
+      if (btn) btn.textContent = theme === 'dark' ? 'TEMA: SİYAH' : 'TEMA: BEYAZ';
     }
-    applyTheme(savedTheme);
+    applyTheme(localStorage.getItem('fr_theme') || 'dark');
     document.getElementById('themeToggle').onclick = () => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
+      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     };
 
-    function authHeaders() {
-      const t = document.getElementById('tokenInput').value.trim();
-      return t ? { 'Authorization': 'Bearer ' + t } : {};
+    // Navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.onclick = () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view-section').forEach(v => v.classList.add('hidden'));
+      document.getElementById('view-' + btn.dataset.view).classList.remove('hidden');
+    });
+
+    async function checkAuth() {
+      const res = await fetch('/api/auth/status');
+      const data = await res.json();
+      if (data.authenticated) {
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('appView').classList.remove('hidden');
+        document.getElementById('dbBadge').textContent = `DB: ${data.db_backend.toUpperCase()}`;
+        renderIntegrations(data.integrations || {});
+        loadAll();
+      } else {
+        document.getElementById('loginView').classList.remove('hidden');
+        document.getElementById('appView').classList.add('hidden');
+      }
     }
+
+    function renderIntegrations(ints) {
+      const labels = [
+        ['TELEGRAM', ints.telegram],
+        ['NTFY.SH', ints.ntfy],
+        ['GOOGLE TAKVİM ICS', ints.calendar_ics],
+        ['SEC EDGAR', ints.sec_edgar],
+      ];
+      document.getElementById('integrationGrid').innerHTML = labels.map(([name, ok]) =>
+        `<div class="status-card"><div class="kpi-label">${name}</div><div class="mono ${ok ? 'up' : 'flat'}">${ok ? 'BAĞLI' : 'ENV BEKLİYOR'}</div></div>`
+      ).join('');
+    }
+
+    async function doLogin() {
+      const pw = document.getElementById('loginPassword').value;
+      const err = document.getElementById('loginErr');
+      err.textContent = '';
+      const res = await fetch('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ password: pw }) });
+      if (res.ok) {
+        document.getElementById('loginPassword').value = '';
+        checkAuth();
+      } else {
+        err.textContent = res.status === 503 ? 'Sunucuda şifre (RADAR_API_TOKEN) tanımlı değil.' : 'Hatalı şifre.';
+      }
+    }
+    document.getElementById('loginBtn').onclick = doLogin;
+    document.getElementById('loginPassword').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+    document.getElementById('logoutBtn').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); checkAuth(); };
 
     function renderMarkets() {
       const q = document.getElementById('searchInput').value.trim().toUpperCase();
       const filtered = allItems.filter(r => !q || r.symbol.toUpperCase().includes(q) || r.name.toUpperCase().includes(q));
       const body = document.getElementById('marketBody');
-      if (!filtered.length) {
-        body.innerHTML = '<tr><td colspan="7" class="empty">Kayıt yok. Token girip "CANLI TARA" butonuna basın.</td></tr>';
-        return;
-      }
+      if (!filtered.length) { body.innerHTML = '<tr><td colspan="7" class="empty">Kayıt yok. "CANLI TARA" butonuna basın.</td></tr>'; return; }
       body.innerHTML = filtered.map(r => {
         const cls = r.change_pct >= 0 ? 'up' : 'down';
         const tcls = r.trend === 'BULLISH' ? 'up' : (r.trend === 'BEARISH' ? 'down' : 'flat');
-        return `<tr>
-          <td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td>
-          <td><span class="tag mono">${r.market}</span></td>
-          <td class="num mono">${r.price}</td>
-          <td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td>
-          <td class="num mono">${r.rsi14 ?? '—'}</td>
-          <td class="mono ${tcls}">${r.trend}</td>
-          <td class="num mono"><b>${r.score}</b></td>
-        </tr>`;
+        return `<tr><td><b class="mono">${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td><span class="tag mono">${r.market}</span></td><td class="num mono">${r.price}</td><td class="num mono ${cls}">${r.change_pct >= 0 ? '+' : ''}${r.change_pct}%</td><td class="num mono">${r.rsi14 ?? '—'}</td><td class="mono ${tcls}">${r.trend}</td><td class="num mono"><b>${r.score}</b></td></tr>`;
       }).join('');
     }
 
     async function loadMarkets() {
-      const q = currentMarket ? `?market=${currentMarket}` : '';
-      const res = await fetch('/api/markets' + q);
+      const res = await fetch('/api/markets' + (currentMarket ? `?market=${currentMarket}` : ''));
+      if (!res.ok) return;
       const data = await res.json();
       allItems = data.items || [];
-      document.getElementById('dbBadge').textContent = `DB: ${data.db_backend.toUpperCase()}`;
       document.getElementById('kpiCount').textContent = allItems.length;
       document.getElementById('kpiBull').textContent = allItems.filter(x => x.trend === 'BULLISH').length;
       document.getElementById('kpiTop').textContent = allItems.length ? `${allItems[0].symbol} (${allItems[0].score})` : '—';
@@ -245,53 +299,88 @@
       renderMarkets();
     }
 
+    async function loadWatchlist() {
+      const res = await fetch('/api/watchlist');
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('wlCount').textContent = `${data.items.length} SEMBOL`;
+      const el = document.getElementById('watchlistList');
+      if (!data.items.length) { el.innerHTML = '<div class="empty">Takip listesi boş.</div>'; return; }
+      el.innerHTML = data.items.map(w => `<div class="list-item"><div><b class="mono">${w.symbol}</b> <span class="tag mono">${w.market}</span> <span style="color:var(--muted);font-size:.82rem">${w.name}</span></div><button class="danger" onclick="delWatch('${w.symbol}')">SİL</button></div>`).join('');
+    }
+    window.delWatch = async (sym) => { await fetch('/api/watchlist/' + encodeURIComponent(sym), { method: 'DELETE' }); loadWatchlist(); };
+    document.getElementById('wlAddBtn').onclick = async () => {
+      const symbol = document.getElementById('wlSymbol').value.trim();
+      if (!symbol) return;
+      await fetch('/api/watchlist', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ market: document.getElementById('wlMarket').value, symbol, name: document.getElementById('wlName').value.trim() }) });
+      document.getElementById('wlSymbol').value = ''; document.getElementById('wlName').value = '';
+      loadWatchlist();
+    };
+
+    async function loadSources() {
+      const res = await fetch('/api/sources');
+      if (!res.ok) return;
+      const data = await res.json();
+      const el = document.getElementById('sourcesList');
+      if (!data.items.length) { el.innerHTML = '<div class="empty">Henüz özel site eklenmedi.</div>'; return; }
+      el.innerHTML = data.items.map(s => `<div class="list-item"><div><span class="tag mono">${s.category}</span> <a href="${s.url}" target="_blank" rel="noopener"><b>${s.name}</b></a><div class="meta mono">${s.url}</div></div><button class="danger" onclick="delSource('${s.source_id}')">SİL</button></div>`).join('');
+    }
+    window.delSource = async (id) => { await fetch('/api/sources/' + id, { method: 'DELETE' }); loadSources(); };
+    document.getElementById('srcAddBtn').onclick = async () => {
+      const name = document.getElementById('srcName').value.trim();
+      const url = document.getElementById('srcUrl').value.trim();
+      if (!name || !url) return;
+      await fetch('/api/sources', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ name, url, category: document.getElementById('srcCat').value.trim() || 'FINANS' }) });
+      document.getElementById('srcName').value = ''; document.getElementById('srcUrl').value = '';
+      loadSources();
+    };
+
     async function loadNews() {
       const res = await fetch('/api/news');
+      if (!res.ok) return;
       const data = await res.json();
       const el = document.getElementById('newsList');
-      if (!data.items.length) { el.innerHTML = '<div class="empty">Henüz haber kaydı yok.</div>'; return; }
-      el.innerHTML = data.items.map(n => `<div class="list-item"><div class="meta mono">${n.symbol} · ${n.published_at}</div><a href="${n.url}" target="_blank" rel="noopener">${n.title}</a></div>`).join('');
+      if (!data.items.length) { el.innerHTML = '<div class="empty">Henüz haber yok.</div>'; return; }
+      el.innerHTML = data.items.map(n => `<div class="list-item"><div><div class="meta mono">${n.symbol} · ${n.published_at}</div><a href="${n.url}" target="_blank" rel="noopener">${n.title}</a></div></div>`).join('');
     }
 
     async function loadCalendar() {
-      const res = await fetch('/api/calendar', { headers: authHeaders() });
-      const el = document.getElementById('calendarList');
-      if (!res.ok) {
-        document.getElementById('kpiCal').textContent = 'LOCKED';
-        el.innerHTML = `<div class="empty">Erişim korumalı (HTTP ${res.status}). Geçerli RADAR_API_TOKEN girin.</div>`;
-        return;
-      }
+      const res = await fetch('/api/calendar');
+      if (!res.ok) return;
       const data = await res.json();
-      document.getElementById('kpiCal').textContent = `${data.count} OLAY`;
-      if (!data.events.length) { el.innerHTML = '<div class="empty">Takvim olayı bulunamadı.</div>'; return; }
-      el.innerHTML = data.events.map(e => `<div class="list-item"><div class="meta mono">${e.event_date} · ${e.category} · ${e.impact}</div><div>${e.title}</div></div>`).join('');
+      document.getElementById('kpiCal').textContent = data.count;
+      const el = document.getElementById('calendarList');
+      if (!data.events.length) { el.innerHTML = '<div class="empty">Takvim olayı yok.</div>'; return; }
+      el.innerHTML = data.events.map(e => `<div class="list-item"><div><div class="meta mono">${e.event_date} · ${e.category} · ${e.impact}</div><div>${e.title}</div></div></div>`).join('');
     }
 
-    document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
-      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+    function loadAll() { loadMarkets(); loadWatchlist(); loadCalendar(); loadNews(); loadSources(); }
+
+    document.querySelectorAll('.mtab').forEach(btn => btn.onclick = () => {
+      document.querySelectorAll('.mtab').forEach(b => b.classList.remove('active-tab'));
+      btn.classList.add('active-tab');
       currentMarket = btn.dataset.market;
       loadMarkets();
     });
     document.getElementById('searchInput').oninput = renderMarkets;
-    document.getElementById('tokenInput').onchange = loadCalendar;
-
     document.getElementById('scanBtn').onclick = async () => {
-      const btn = document.getElementById('scanBtn');
-      btn.disabled = true; btn.textContent = 'TARANIYOR...';
-      await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({}) });
-      btn.disabled = false; btn.textContent = 'CANLI TARA';
+      const btn = document.getElementById('scanBtn'); btn.disabled = true; btn.textContent = 'TARANIYOR...';
+      await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      btn.disabled = false; btn.textContent = 'CANLI TARA (TAKİP LİSTESİ)';
       loadMarkets(); loadNews();
     };
     document.getElementById('calBtn').onclick = async () => {
-      const btn = document.getElementById('calBtn');
-      btn.disabled = true;
-      await fetch('/api/calendar/sync', { method: 'POST', headers: authHeaders() });
-      btn.disabled = false;
-      loadCalendar();
+      const btn = document.getElementById('calBtn'); btn.disabled = true;
+      await fetch('/api/calendar/sync', { method: 'POST' });
+      btn.disabled = false; loadCalendar();
+    };
+    document.getElementById('testNotifyBtn').onclick = async () => {
+      const res = await fetch('/api/notify/test', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('notifyResult').textContent = `Telegram: ${data.telegram.status} | ntfy: ${data.ntfy.status}`;
     };
 
-    loadMarkets(); loadNews(); loadCalendar();
+    checkAuth();
   </script>
 </body>
 </html>

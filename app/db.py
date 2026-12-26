@@ -82,6 +82,23 @@ class Database:
                 sent_at TEXT NOT NULL
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS watchlist_items (
+                symbol TEXT PRIMARY KEY,
+                market TEXT NOT NULL,
+                name TEXT NOT NULL,
+                added_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS custom_sources (
+                source_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL,
+                category TEXT NOT NULL,
+                added_at TEXT NOT NULL
+            )
+            """,
         ]
         with closing(self._connect()) as conn:
             cur = conn.cursor()
@@ -224,3 +241,82 @@ class Database:
             cur.execute(sql, (notif_id, now))
             if self.backend == "sqlite":
                 conn.commit()
+
+    def seed_watchlist_if_empty(self, default_watchlist: dict[str, list[tuple[str, str]]]) -> int:
+        if self.list_watchlist():
+            return 0
+        now = datetime.now(timezone.utc).isoformat()
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        sql = f"INSERT INTO watchlist_items (symbol, market, name, added_at) VALUES ({placeholder},{placeholder},{placeholder},{placeholder}) ON CONFLICT(symbol) DO NOTHING"
+        count = 0
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            for market, items in default_watchlist.items():
+                for sym, name in items:
+                    cur.execute(sql, (sym, market, name, now))
+                    count += 1
+            if self.backend == "sqlite":
+                conn.commit()
+        return count
+
+    def list_watchlist(self) -> list[dict[str, Any]]:
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT symbol, market, name, added_at FROM watchlist_items ORDER BY market ASC, symbol ASC")
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def add_watchlist_item(self, symbol: str, market: str, name: str) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        sql = f"""
+            INSERT INTO watchlist_items (symbol, market, name, added_at)
+            VALUES ({placeholder},{placeholder},{placeholder},{placeholder})
+            ON CONFLICT(symbol) DO UPDATE SET market=excluded.market, name=excluded.name
+        """
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(sql, (symbol.upper().strip(), market.upper().strip(), name.strip() or symbol.upper().strip(), now))
+            if self.backend == "sqlite":
+                conn.commit()
+
+    def remove_watchlist_item(self, symbol: str) -> bool:
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(f"DELETE FROM watchlist_items WHERE symbol = {placeholder}", (symbol.upper().strip(),))
+            deleted = cur.rowcount > 0
+            if self.backend == "sqlite":
+                conn.commit()
+            return deleted
+
+    def list_sources(self) -> list[dict[str, Any]]:
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT source_id, name, url, category, added_at FROM custom_sources ORDER BY added_at DESC")
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def add_source(self, source_id: str, name: str, url: str, category: str = "FINANS") -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        sql = f"""
+            INSERT INTO custom_sources (source_id, name, url, category, added_at)
+            VALUES ({placeholder},{placeholder},{placeholder},{placeholder},{placeholder})
+            ON CONFLICT(source_id) DO UPDATE SET name=excluded.name, url=excluded.url, category=excluded.category
+        """
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(sql, (source_id, name.strip(), url.strip(), category.strip().upper() or "FINANS", now))
+            if self.backend == "sqlite":
+                conn.commit()
+
+    def remove_source(self, source_id: str) -> bool:
+        placeholder = "%s" if self.backend == "postgres" else "?"
+        with closing(self._connect()) as conn:
+            cur = conn.cursor()
+            cur.execute(f"DELETE FROM custom_sources WHERE source_id = {placeholder}", (source_id,))
+            deleted = cur.rowcount > 0
+            if self.backend == "sqlite":
+                conn.commit()
+            return deleted

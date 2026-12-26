@@ -90,15 +90,16 @@ def score_asset(closes: list[float]) -> tuple[float, float, float | None, str, i
     return price, change_pct, rsi, trend, score
 
 
-def scan_markets(markets: list[str] | None = None) -> list[dict[str, Any]]:
+def scan_markets(markets: list[str] | None = None, custom_watchlist: dict[str, list[tuple[str, str]]] | None = None) -> list[dict[str, Any]]:
     import yfinance as yf
 
-    selected = [m.upper() for m in (markets or list(WATCHLIST.keys())) if m.upper() in WATCHLIST]
+    source_wl = custom_watchlist if custom_watchlist is not None else WATCHLIST
+    selected = [m.upper() for m in (markets or list(source_wl.keys())) if m.upper() in source_wl]
     now = datetime.now(timezone.utc).isoformat()
     results: list[dict[str, Any]] = []
 
     for market in selected:
-        for symbol, name in WATCHLIST[market]:
+        for symbol, name in source_wl[market]:
             try:
                 hist = yf.Ticker(symbol).history(period="3mo", interval="1d")
                 if hist is None or hist.empty or "Close" not in hist:

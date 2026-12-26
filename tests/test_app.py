@@ -143,6 +143,45 @@ class FinansalRadarTests(unittest.TestCase):
         self.assertEqual(pending["status"], "pending")
         self.assertIsNone(pending["reaction_pct"])
 
+    def test_cookie_login_watchlist_and_sources_crud(self):
+        import server
+
+        client = server.app.test_client()
+        prev = os.environ.get("RADAR_API_TOKEN")
+        os.environ["RADAR_API_TOKEN"] = "super-secret-2026"
+        try:
+            # Unauthenticated blocked
+            self.assertEqual(client.get("/api/markets").status_code, 401)
+            self.assertEqual(client.get("/api/watchlist").status_code, 401)
+
+            # Login sets signed HTTP-only cookie
+            r = client.post("/api/login", json={"password": "super-secret-2026"})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(client.get("/api/markets").status_code, 200)
+
+            # Watchlist add & delete
+            r_add = client.post("/api/watchlist", json={"market": "BIST", "symbol": "FROTO", "name": "Ford Otosan"})
+            self.assertEqual(r_add.status_code, 200)
+            self.assertEqual(r_add.get_json()["symbol"], "FROTO.IS")
+            r_del = client.delete("/api/watchlist/FROTO.IS")
+            self.assertEqual(r_del.status_code, 200)
+            self.assertTrue(r_del.get_json()["deleted"])
+
+            # Custom source add & delete
+            r_src = client.post("/api/sources", json={"name": "TradingView", "url": "https://www.tradingview.com", "category": "CHART"})
+            self.assertEqual(r_src.status_code, 200)
+            sid = r_src.get_json()["source_id"]
+            self.assertTrue(client.delete(f"/api/sources/{sid}").get_json()["deleted"])
+
+            # Logout clears cookie
+            client.post("/api/logout")
+            self.assertEqual(client.get("/api/markets").status_code, 401)
+        finally:
+            if prev is None:
+                os.environ.pop("RADAR_API_TOKEN", None)
+            else:
+                os.environ["RADAR_API_TOKEN"] = prev
+
 
 if __name__ == "__main__":
     unittest.main()
