@@ -3,28 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansal Radar — BIST • NASDAQ • Coin • Takvim</title>
+  <title>Finansal Radar — BIST • NASDAQ • Coin • Takvim • Haberler</title>
   <style>
     :root { --bg: #0b1020; --card: #121a30; --border: #233055; --text: #e8eefc; --muted: #8ea0c7; --green: #22c55e; --red: #ef4444; --amber: #f59e0b; --accent: #38bdf8; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
-    .wrap { max-width: 1200px; margin: 0 auto; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
     h1 { margin: 0; font-size: 1.5rem; }
     .badge { font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--accent); }
-    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    button { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+    button, input { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: .9rem; }
+    button { cursor: pointer; font-weight: 600; }
     button.active, button.primary { background: var(--accent); color: #06101f; border-color: var(--accent); }
     .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
-    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
     table { width: 100%; border-collapse: collapse; font-size: .92rem; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
     .pos { color: var(--green); } .neg { color: var(--red); } .neu { color: var(--amber); }
-    .ev { padding: 10px; border-bottom: 1px solid var(--border); }
+    .ev { padding: 10px 0; border-bottom: 1px solid var(--border); }
     .ev:last-child { border-bottom: none; }
     .ev-date { font-size: .78rem; color: var(--accent); }
+    a { color: var(--text); text-decoration: none; } a:hover { color: var(--accent); text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -32,7 +34,7 @@
     <header>
       <div>
         <h1>Finansal Radar</h1>
-        <div style="color:var(--muted);font-size:.9rem">BIST • NASDAQ • Kripto (Coin) • Ekonomik &amp; Kişisel Takvim</div>
+        <div style="color:var(--muted);font-size:.9rem">BIST • NASDAQ • Kripto (Coin) • Makro &amp; Kişisel Takvim • Haberler</div>
       </div>
       <span id="dbBadge" class="badge">DB: yükleniyor...</span>
     </header>
@@ -42,26 +44,37 @@
       <button class="tab" data-market="BIST">BIST</button>
       <button class="tab" data-market="NASDAQ">NASDAQ</button>
       <button class="tab" data-market="CRYPTO">Coin</button>
-      <button id="scanBtn" class="primary">Canlı Tara (BIST + NASDAQ + Coin)</button>
-      <button id="calBtn">Takvimi Senkronize Et</button>
+      <input id="tokenInput" type="password" placeholder="RADAR_API_TOKEN (oturum içi)" style="min-width:220px" />
+      <button id="scanBtn" class="primary">Canlı Tara</button>
+      <button id="calBtn">Takvim &amp; SEC Senkronize Et</button>
     </div>
 
     <div class="grid">
-      <div class="card">
-        <h3 style="margin-top:0">Piyasa Taraması</h3>
-        <table>
-          <thead><tr><th>Sembol</th><th>Piyasa</th><th>Fiyat</th><th>Değişim</th><th>RSI(14)</th><th>Trend</th><th>Skor</th></tr></thead>
-          <tbody id="marketBody"><tr><td colspan="7" style="color:var(--muted)">Henüz tarama yok. "Canlı Tara" butonuna basın.</td></tr></tbody>
-        </table>
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0">Piyasa Taraması</h3>
+          <table>
+            <thead><tr><th>Sembol</th><th>Piyasa</th><th>Fiyat</th><th>Değişim</th><th>RSI(14)</th><th>Trend</th><th>Skor</th></tr></thead>
+            <tbody id="marketBody"><tr><td colspan="7" style="color:var(--muted)">Henüz tarama yok.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">Şirket &amp; Piyasa Haberleri (Google News RSS)</h3>
+          <div id="newsList" style="color:var(--muted)">Yükleniyor...</div>
+        </div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0">Takvim &amp; Olaylar</h3>
-        <div id="calendarList" style="color:var(--muted)">Yükleniyor...</div>
+        <h3 style="margin-top:0">Takvim, Makro &amp; SEC Olayları</h3>
+        <div id="calendarList" style="color:var(--muted)">Kişisel takvim için RADAR_API_TOKEN girin.</div>
       </div>
     </div>
   </div>
   <script>
     let currentMarket = '';
+    function authHeaders() {
+      const t = document.getElementById('tokenInput').value.trim();
+      return t ? { 'Authorization': 'Bearer ' + t } : {};
+    }
     async function loadMarkets() {
       const q = currentMarket ? `?market=${currentMarket}` : '';
       const res = await fetch('/api/markets' + q);
@@ -69,7 +82,7 @@
       document.getElementById('dbBadge').textContent = `DB: ${data.db_backend.toUpperCase()} (${data.count} varlık)`;
       const body = document.getElementById('marketBody');
       if (!data.items.length) {
-        body.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Kayıt yok. "Canlı Tara" ile verileri çekin.</td></tr>';
+        body.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Kayıt yok. Token girip "Canlı Tara" ile verileri çekin.</td></tr>';
         return;
       }
       body.innerHTML = data.items.map(r => {
@@ -78,10 +91,18 @@
         return `<tr><td><b>${r.symbol}</b><br><small style="color:var(--muted)">${r.name}</small></td><td>${r.market}</td><td>${r.price}</td><td class="${cls}">${r.change_pct}%</td><td>${r.rsi14 ?? '-'}</td><td class="${tcls}">${r.trend}</td><td><b>${r.score}</b></td></tr>`;
       }).join('');
     }
-    async function loadCalendar() {
-      const res = await fetch('/api/calendar');
+    async function loadNews() {
+      const res = await fetch('/api/news');
       const data = await res.json();
+      const el = document.getElementById('newsList');
+      if (!data.items.length) { el.textContent = 'Henüz haber kaydı yok.'; return; }
+      el.innerHTML = data.items.map(n => `<div class="ev"><div class="ev-date">${n.symbol} • ${n.published_at}</div><a href="${n.url}" target="_blank" rel="noopener">${n.title}</a></div>`).join('');
+    }
+    async function loadCalendar() {
+      const res = await fetch('/api/calendar', { headers: authHeaders() });
       const el = document.getElementById('calendarList');
+      if (!res.ok) { el.textContent = `Erişim korumalı (HTTP ${res.status}). Geçerli RADAR_API_TOKEN girin.`; return; }
+      const data = await res.json();
       if (!data.events.length) { el.textContent = 'Takvim olayı bulunamadı.'; return; }
       el.innerHTML = data.events.map(e => `<div class="ev"><div class="ev-date">${e.event_date} • ${e.category} (${e.impact})</div><div>${e.title}</div></div>`).join('');
     }
@@ -91,19 +112,19 @@
       currentMarket = btn.dataset.market;
       loadMarkets();
     });
+    document.getElementById('tokenInput').onchange = () => loadCalendar();
     document.getElementById('scanBtn').onclick = async () => {
       const btn = document.getElementById('scanBtn');
       btn.disabled = true; btn.textContent = 'Taranıyor...';
-      await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({}) });
-      btn.disabled = false; btn.textContent = 'Canlı Tara (BIST + NASDAQ + Coin)';
-      loadMarkets();
+      await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({}) });
+      btn.disabled = false; btn.textContent = 'Canlı Tara';
+      loadMarkets(); loadNews();
     };
     document.getElementById('calBtn').onclick = async () => {
-      await fetch('/api/calendar/sync', { method: 'POST' });
+      await fetch('/api/calendar/sync', { method: 'POST', headers: authHeaders() });
       loadCalendar();
     };
-    loadMarkets();
-    loadCalendar();
+    loadMarkets(); loadNews(); loadCalendar();
   </script>
 </body>
 </html>
