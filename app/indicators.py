@@ -230,6 +230,19 @@ def evaluate_45_indicators(
     score = round((pos_count / total) * 100)
     change_pct = round(((c - prev_c) / prev_c * 100.0) if prev_c else 0.0, 2)
     trend = "BULLISH" if score >= 51 else ("BEARISH" if score <= 45 else "NEUTRAL")
+    ema50 = _ema_series(closes, 50)[-1]
+    ema200 = _ema_series(closes, 200)[-1]
+    hi52 = max(highs[-252:]) if highs else c
+    lo52 = min(lows[-252:]) if lows else c
+    base_1m = closes[-22] if n >= 22 else closes[0]
+    stats = {
+        "ema50_dist_pct": round(((c - ema50) / ema50 * 100.0) if ema50 else 0.0, 2),
+        "ema200_dist_pct": round(((c - ema200) / ema200 * 100.0) if ema200 else 0.0, 2),
+        "ret_1m_pct": round(((c - base_1m) / base_1m * 100.0) if base_1m else 0.0, 2),
+        "high_52w": round(hi52, 2),
+        "low_52w": round(lo52, 2),
+        "from_52w_high_pct": round(((c - hi52) / hi52 * 100.0) if hi52 else 0.0, 2),
+    }
     return {
         "price": round(float(c), 4),
         "change_pct": change_pct,
@@ -239,4 +252,5 @@ def evaluate_45_indicators(
         "pos_count": pos_count,
         "total_indicators": total,
         "matrix": matrix,
+        "stats": stats,
     }

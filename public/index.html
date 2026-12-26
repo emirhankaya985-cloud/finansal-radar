@@ -400,11 +400,25 @@
     window.showIndicators = (sym) => {
       const item = allItems.find(x => x.symbol === sym);
       if (!item || !item.indicators_json) return;
-      let mat = [];
-      try { mat = JSON.parse(item.indicators_json); } catch { return; }
-      document.getElementById('indDetailTitle').textContent = `${item.symbol} — 45 İNDİKATÖR MATRİSİ (${item.pos_count}/45 POZİTİF · SKOR: ${item.score}/100)`;
+      let parsed = null;
+      try { parsed = JSON.parse(item.indicators_json); } catch { return; }
+      const mat = Array.isArray(parsed) ? parsed : (parsed.matrix || []);
+      const st = Array.isArray(parsed) ? null : (parsed.stats || null);
+      const gfSym = item.market === 'BIST' ? `${item.symbol.replace('.IS','')}:IST` : (item.market === 'CRYPTO' ? item.symbol : `${item.symbol}:NASDAQ`);
+      const gfUrl = `https://www.google.com/finance/quote/${encodeURIComponent(gfSym)}`;
+      document.getElementById('indDetailTitle').innerHTML = `${item.symbol} — 45 İNDİKATÖR &amp; İSTATİSTİK (${item.pos_count}/45 POZİTİF · SKOR: ${item.score}/100) · <a href="${gfUrl}" target="_blank" rel="noopener" style="text-decoration:underline">GOOGLE FINANCE ↗</a>`;
+      let statsHtml = '';
+      if (st) {
+        statsHtml = `<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:4px">
+          <div class="status-card"><div class="kpi-label">1 AY GETİRİ</div><div class="mono ${st.ret_1m_pct>=0?'up':'down'}">${st.ret_1m_pct>=0?'+':''}${st.ret_1m_pct}%</div></div>
+          <div class="status-card"><div class="kpi-label">50 EMA MESAFE</div><div class="mono ${st.ema50_dist_pct>=0?'up':'down'}">${st.ema50_dist_pct>=0?'+':''}${st.ema50_dist_pct}%</div></div>
+          <div class="status-card"><div class="kpi-label">200 EMA MESAFE</div><div class="mono ${st.ema200_dist_pct>=0?'up':'down'}">${st.ema200_dist_pct>=0?'+':''}${st.ema200_dist_pct}%</div></div>
+          <div class="status-card"><div class="kpi-label">52H ZİRVE / DİP</div><div class="mono">${st.high_52w} / ${st.low_52w}</div></div>
+          <div class="status-card"><div class="kpi-label">ZİRVEYE UZAKLIK</div><div class="mono ${st.from_52w_high_pct>=-5?'up':'flat'}">${st.from_52w_high_pct}%</div></div>
+        </div>`;
+      }
       const cats = [['MA', '15 HAREKETLİ ORTALAMA'], ['OSC', '15 OSİLATÖR & İVME'], ['VOL', '15 VOLATİLİTE & HACİM']];
-      document.getElementById('indDetailBody').innerHTML = cats.map(([code, label]) => {
+      document.getElementById('indDetailBody').innerHTML = statsHtml + cats.map(([code, label]) => {
         const list = mat.filter(m => m.category === code).map(m => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:.78rem"><span class="mono">${m.name}</span><span class="mono ${m.bullish ? 'up' : 'down'}">${m.bullish ? '● POZ' : '● NEG'} (${m.detail})</span></div>`).join('');
         return `<div style="border:1px solid var(--border);padding:10px;background:var(--bg)"><div class="kpi-label" style="margin-bottom:8px">${label}</div>${list}</div>`;
       }).join('');

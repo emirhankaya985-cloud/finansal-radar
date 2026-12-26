@@ -28,6 +28,8 @@ WATCHLIST: dict[str, list[tuple[str, str]]] = {
         ("AMD", "AMD"),
         ("NFLX", "Netflix"),
         ("QQQ", "Invesco QQQ ETF"),
+        ("SNDK", "SanDisk"),
+        ("RKLB", "Rocket Lab"),
     ],
     "CRYPTO": [
         ("BTC-USD", "Bitcoin"),
@@ -126,7 +128,7 @@ def scan_markets(markets: list[str] | None = None, custom_watchlist: dict[str, l
                         "trend": ev["trend"],
                         "score": ev["score"],
                         "pos_count": ev["pos_count"],
-                        "indicators_json": json.dumps(ev["matrix"], ensure_ascii=False),
+                        "indicators_json": json.dumps({"matrix": ev["matrix"], "stats": ev["stats"]}, ensure_ascii=False),
                         "updated_at": now,
                     }
                 )

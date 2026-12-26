@@ -41,6 +41,8 @@ jobs:
 
           db = Database()
           db.seed_watchlist_if_empty(WATCHLIST)
+          db.add_watchlist_item('SNDK', 'NASDAQ', 'SanDisk')
+          db.add_watchlist_item('RKLB', 'NASDAQ', 'Rocket Lab')
           wl_rows = db.list_watchlist()
           grouped = {}
           for r in wl_rows:
